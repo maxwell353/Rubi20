@@ -1,3 +1,5 @@
+import { inventoryCatalog, inventoryCategories } from './inventoryCatalog';
+
 export const sections = [
   { id: 'skills', title: 'Perícias', icon: 'compass-outline' },
   { id: 'attacks', title: 'Combate', icon: 'flash-outline' },
@@ -24,8 +26,8 @@ export const fields: Record<ListSection, Field[]> = {
     { key: 'mana', label: 'Custo em PM' }, { key: 'health', label: 'Custo em PV' },
     { key: 'category', label: 'Categoria', options: ['Poder', 'Habilidade de classe', 'Habilidade de raça'] }, { key: 'type', label: 'Tipo', options: ['Combate', 'Destino', 'Magia', 'Concedido', 'Outro'] }, description],
   spells: [name, { key: 'category', label: 'Tipo', options: ['Arcana', 'Divina', 'Universal'] }, { key: 'school', label: 'Escola', options: ['Abjuração', 'Adivinhação', 'Convocação', 'Encantamento', 'Evocação', 'Ilusão', 'Necromancia', 'Transmutação'] }, { key: 'circle', label: 'Círculo', options: ['1º', '2º', '3º', '4º', '5º'] }, damage, { key: 'casting', label: 'Execução', options: ['Padrão', 'Movimento', 'Livre', 'Completa', 'Reação', 'Outra'] }, { key: 'range', label: 'Alcance', options: ['Pessoal', 'Toque', 'Curto', 'Médio', 'Longo', 'Ilimitado'] }, { key: 'target', label: 'Alvo ou área' }, { key: 'effect', label: 'Efeito' }, { key: 'duration', label: 'Duração' }, { key: 'resistance', label: 'Resistência' }, description],
-  inventory: [name, { key: 'category', label: 'Tipo de item', options: ['Arma', 'Armadura', 'Escudo', 'Equipamento', 'Consumível', 'Outro'] }, description, { key: 'space', label: 'Espaços por unidade' }, { key: 'quantity', label: 'Quantidade' }, { key: 'proficiency', label: 'Categoria da arma', options: ['Simples', 'Marcial', 'Exótica'] }, { key: 'purpose', label: 'Propósito', options: ['Corpo a corpo', 'À distância'] }, { key: 'grip', label: 'Empunhadura', options: ['Leve', 'Uma mão', 'Duas mãos'] }, { key: 'range', label: 'Alcance', options: ['Curto', 'Médio', 'Longo'] }, { key: 'skill', label: 'Perícia do ataque' }, { key: 'attribute', label: 'Soma atributo?', options: ['Sim', 'Não'] }, damage, { key: 'critical', label: 'Crítico' }],
-  allies: [name, { key: 'category', label: 'Tipo de parceiro' }, { key: 'rank', label: 'Grau', options: ['Iniciante', 'Veterano', 'Mestre'] }, { key: 'effect', label: 'Benefício', multiline: true }, description],
+  inventory: [name, { key: 'category', label: 'Tipo de item', options: [...inventoryCategories, 'Equipamento', 'Consumível', 'Outro'] }, description, { key: 'space', label: 'Espaços por unidade' }, { key: 'quantity', label: 'Quantidade' }, { key: 'proficiency', label: 'Categoria da arma', options: ['Simples', 'Marcial', 'Exótica', 'Arma de fogo'] }, { key: 'purpose', label: 'Propósito', options: ['Corpo a corpo', 'À distância'] }, { key: 'grip', label: 'Empunhadura', options: ['Leve', 'Uma mão', 'Duas mãos'] }, { key: 'range', label: 'Alcance', options: ['Curto', 'Médio', 'Longo', 'Especial'] }, { key: 'skill', label: 'Perícia do ataque' }, { key: 'attribute', label: 'Soma atributo?', options: ['Sim', 'Não'] }, damage, { key: 'damageType', label: 'Tipo de dano' }, { key: 'critical', label: 'Crítico' }],
+  allies: [name],
 };
 
 fields.attacks.splice(4, 0, { key: 'damageType', label: 'Tipo de dano' }, { key: 'range', label: 'Alcance' });
@@ -65,11 +67,7 @@ export function attackTest(bonus: string | undefined) {
 }
 
 export const catalog: Partial<Record<ListSection, Entry[]>> = {
-  inventory: [
-    { id: 'dagger', fields: { name: 'Adaga', category: 'Arma', proficiency: 'Simples', purpose: 'Corpo a corpo', grip: 'Leve', damage: '1d4', critical: '19/x2', quantity: '1', space: '1' } },
-    { id: 'bow', fields: { name: 'Arco curto', category: 'Arma', proficiency: 'Simples', purpose: 'À distância', grip: 'Duas mãos', damage: '1d6', critical: '20/x3', quantity: '1', space: '2' } },
-    { id: 'javelin', fields: { name: 'Azagaia', category: 'Arma', proficiency: 'Simples', purpose: 'À distância', grip: 'Uma mão', damage: '1d6', critical: '20/x2', quantity: '1', space: '1' } },
-  ],
+  inventory: inventoryCatalog,
   spells: [
     { id: 'alarm', fields: { name: 'Alarme', category: 'Arcana', school: 'Abjuração', circle: '1º', casting: 'Padrão', range: 'Curto', duration: '1 dia', description: 'Protege uma área e avisa quando alguém entra.' } },
   ],

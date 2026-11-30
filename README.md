@@ -8,9 +8,13 @@ A Home e a barra inferior dão acesso a Personagens, Campanhas, Regras da casa e
 
 Dentro da ficha, a barra inferior abre Home, Combate, Habilidades, Magias e Inventário. Perícias, Condições, Parceiros e Informações ficam na Home da ficha. Use o lápis para escolher uma foto da galeria, que fica salva no aparelho e substitui o rubi na ficha do personagem.
 
-Os dados ficam no armazenamento local do aplicativo. Em Perícias, preencha **Nível e atributos** e toque em cada perícia para ajustar seu atributo, treino e outros bônus. O total e a rolagem usam os valores da ficha automática Jogo do Ano. Parâmetros de magias, valores em tibares e carga máxima são preenchidos manualmente. A carga atual soma os espaços dos itens multiplicados pelas quantidades.
+Os dados ficam no armazenamento local do aplicativo. Edite o nível e os atributos pelo lápis no cartão **Ficha de Arton**. Em **Perícias**, abra uma linha para ver as parcelas calculadas e toque em uma parcela para ajustá-la naquela perícia. O total e a rolagem seguem a ficha automática Jogo do Ano. Parâmetros de magias, valores em tibares e carga máxima são preenchidos manualmente. A carga atual soma os espaços dos itens multiplicados pelas quantidades.
 
 Em **Combate**, configure PV, PM, Defesa e deslocamento. Os dados e ataques ficam na mesma aba. Cadastre os custos em PV e PM em **Habilidades**, escolha uma habilidade em Combate e toque em **Usar** para debitar os dois valores. Ao usar uma magia com custo configurado, o app desconta seus PM.
+
+Em **Parceiros**, escolha um tipo do catálogo. O grau inicial é Iniciante, e a descrição acompanha o grau selecionado.
+
+Em **Inventário**, abra o catálogo para pesquisar por nome e filtrar por categoria, subcategoria ou livro. Toque em um item para ler **Como usar e efeitos**, com a referência da descrição. Ao adicionar o item, a ficha recebe a descrição preenchida. Munições em pacote ocupam os espaços indicados para o pacote.
 
 ## Rodar no celular
 
