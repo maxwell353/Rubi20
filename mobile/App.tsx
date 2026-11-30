@@ -10,10 +10,12 @@ import {
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
+import { attributeBudget, attributeCost, rollAttributes } from './src/attribute-creation';
 import { characterOptions, classVariants, deityGroups } from './src/character-options';
 import { classProgression } from './src/class-details';
 import { classFeatures } from './src/class-features';
 import { classPowers } from './src/class-powers';
+import { classTraining } from './src/class-training';
 import { deityDetails } from './src/deity-details';
 import { grantedPowerDescriptions } from './src/granted-powers';
 import { originDetails } from './src/origin-details';
@@ -21,7 +23,7 @@ import { emptyRaceSelection, racialEffects, racialGroups } from './src/race-rule
 import type { RaceSelection } from './src/race-rules';
 import { abilityCost, adjustResource, attackTest, catalog, conditions, dice, emptyResource, fields, infoFields, isList, resourceDefinitions, roll, sections, spendAbility } from './src/sheet';
 import type { Entry, ListSection, Resource, Section } from './src/sheet';
-import { attributes, defaultProfile, isCraft, signed, sizes, skills, skillTotal } from './src/skills';
+import { attributes, defaultProfile, isCraft, signed, skills, skillTotal } from './src/skills';
 import type { Attribute, Skill, SkillPart, SkillProfile, SkillValue } from './src/skills';
 import { skillHelp } from './src/skillHelp';
 import { partnerDetails, partnerGroups, partnerRanks } from './src/partners';
@@ -53,7 +55,7 @@ type Combat = { hp: Resource; mp: Resource; defense: number; speed: string };
 const defaultCombat: Combat = { hp: emptyResource, mp: emptyResource, defense: 10, speed: '' };
 const identityFields = [
   { key: 'name', label: 'Nome' }, { key: 'race', label: 'Raça' }, { key: 'characterClass', label: 'Classe' },
-  { key: 'origin', label: 'Origem' }, { key: 'deity', label: 'Divindade' },
+  { key: 'origin', label: 'Origem' }, { key: 'deity', label: 'Divindade (opcional)' },
 ] as const;
 const identityChoices = { race: 'Raça', characterClass: 'Classe', origin: 'Origem', deity: 'Divindade' } as const;
 const destinations = [
@@ -125,20 +127,60 @@ function attributeBonus(profile: Pick<SkillProfile, 'racialModifiers'>, key: str
   return <Text style={s.caption}>{signed(bonus)} de raça{integer(base) ? ` · Total ${Number(base) + bonus}` : ''}</Text>;
 }
 
-function Overlay({ title, children, close, contentKey }: {
-  title: string; children: React.ReactNode; close: () => void; contentKey?: string;
+function Overlay({ title, children, close, contentKey, footer }: {
+  title: string; children: React.ReactNode; close: () => void; contentKey?: string; footer?: React.ReactNode;
 }) {
   return <Modal visible animationType="slide" onRequestClose={close} presentationStyle="pageSheet">
     <SafeAreaView style={s.screen}>
       <View style={s.bar}><Text accessibilityRole="header" style={s.overlayTitle}>{title}</Text><Action icon="close" label="Fechar" onPress={close} /></View>
       <ScrollView key={contentKey ?? title} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">{children}</ScrollView>
+      {!!footer && <View style={s.footer}><View style={s.footerContent}>{footer}</View></View>}
     </SafeAreaView>
   </Modal>;
 }
 
-function ClassDetails({ name }: { name: string }) {
+function PowerGroups({ sections }: {
+  sections: { label: string; entries: { name: string; description: string; prerequisites?: string }[] }[];
+}) {
   const [expanded, setExpanded] = useState<string>();
   const [expandedPower, setExpandedPower] = useState<string>();
+  return <>
+    {sections.map(({ label, entries }) => {
+      const open = expanded === label;
+      return <View key={label} style={s.powerBook}>
+        <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} style={[s.powerBookHeader, open && s.powerBookHeaderOpen]}
+          onPress={() => {
+            setExpanded(open ? undefined : label);
+            setExpandedPower(undefined);
+          }}>
+          <Ionicons name="book-outline" size={19} color={colors.accent} />
+          <Text style={[s.cardTitle, s.grow]}>{label}</Text>
+          <Text style={s.label}>{entries.length}</Text>
+          <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={18} color={colors.accent} />
+        </Pressable>
+        {open && <View style={s.powerBookList}>{entries.map((power, index) => {
+          const powerOpen = expandedPower === power.name;
+          return <View key={power.name} style={index > 0 && s.powerItemDivider}>
+            <Pressable accessibilityRole="button" accessibilityState={{ expanded: powerOpen }} style={s.powerItemHeader}
+              onPress={() => setExpandedPower(powerOpen ? undefined : power.name)}>
+              <Text style={[s.powerItemTitle, s.grow]}>{power.name}</Text>
+              <Ionicons name={powerOpen ? 'remove' : 'add'} size={17} color={colors.muted} />
+            </Pressable>
+            {powerOpen && <View style={s.powerDetails}>
+              <Text style={s.detailText}>{power.description}</Text>
+              {!!power.prerequisites && <View style={s.field}>
+                <Text style={s.label}>Pré-requisitos</Text>
+                <Text style={s.detailText}>{power.prerequisites}</Text>
+              </View>}
+            </View>}
+          </View>;
+        })}</View>}
+      </View>;
+    })}
+  </>;
+}
+
+function ClassDetails({ name }: { name: string }) {
   const baseClass = Object.entries(classVariants).find(([, variant]) => name === variant)?.[0] ?? name;
   const powers = classPowers[baseClass];
   const sections = [
@@ -176,63 +218,19 @@ function ClassDetails({ name }: { name: string }) {
           ? 'Pode escolher poderes de Druida, exceto Forma Selvagem e poderes que a exigem.'
           : `Pode escolher poderes de ${baseClass}, conforme os pré-requisitos.`}
     </Text>}
-    {sections.map(({ label, entries }) => {
-      const open = expanded === label;
-      return <View key={label} style={s.field}>
-        <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} style={s.row}
-          onPress={() => {
-            setExpanded(open ? undefined : label);
-            setExpandedPower(undefined);
-          }}>
-          <Text style={[s.cardTitle, s.grow]}>{label} · {entries.length}</Text>
-          <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={18} color={colors.accent} />
-        </Pressable>
-        {open && entries.map(power => {
-          const powerOpen = expandedPower === power.name;
-          return <View key={power.name} style={s.field}>
-            <Pressable accessibilityRole="button" accessibilityState={{ expanded: powerOpen }} style={s.row}
-              onPress={() => setExpandedPower(powerOpen ? undefined : power.name)}>
-              <Text style={[s.cardTitle, s.grow]}>{power.name}</Text>
-              <Ionicons name={powerOpen ? 'chevron-up' : 'chevron-down'} size={18} color={colors.accent} />
-            </Pressable>
-            {powerOpen && <View style={s.powerDetails}>
-              <Text style={s.detailText}>{power.description}</Text>
-              {!!power.prerequisites && <View style={s.field}>
-                <Text style={s.label}>Pré-requisitos</Text>
-                <Text style={s.detailText}>{power.prerequisites}</Text>
-              </View>}
-            </View>}
-          </View>;
-        })}
-      </View>;
-    })}
+    <PowerGroups sections={sections} />
   </>;
 }
 
 function DeityDetails({ name }: { name: string }) {
   const { description, powers, obligations } = deityDetails[name];
-  const [expandedPower, setExpandedPower] = useState<string>();
   return <>
     <Text style={s.cardTitle} accessibilityRole="header">Descrição</Text>
     <Text style={s.detailText}>{description}</Text>
-    {!!powers?.length && <>
-      <Text style={s.cardTitle} accessibilityRole="header">Poderes concedidos</Text>
-      <View style={s.field}>
-        {powers.map(power => {
-          const open = expandedPower === power;
-          return <View key={power} style={s.field}>
-            <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} style={s.row}
-              onPress={() => setExpandedPower(open ? undefined : power)}>
-              <Text style={[s.cardTitle, s.grow]}>{power}</Text>
-              <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={18} color={colors.accent} />
-            </Pressable>
-            {open && <View style={s.levelRow}>
-              <Text style={[s.detailText, s.grow]}>{grantedPowerDescriptions[power]}</Text>
-            </View>}
-          </View>;
-        })}
-      </View>
-    </>}
+    {!!powers?.length && <PowerGroups sections={[{
+      label: 'Poderes concedidos',
+      entries: powers.map(power => ({ name: power, description: grantedPowerDescriptions[power] })),
+    }]} />}
     {!!obligations && <>
       <Text style={s.cardTitle} accessibilityRole="header">Obrigações e restrições</Text>
       <Text style={s.detailText}>{obligations}</Text>
@@ -257,6 +255,36 @@ function SkillHelpDialog({ title, summary, close }: { title: string; summary: st
       </View>
     </SafeAreaView>
   </Modal>;
+}
+
+function TrainingSkillList({ options, selected, select, labels }: {
+  options: readonly Skill[];
+  selected: readonly Skill[];
+  select?: (skill: Skill) => void;
+  labels?: Partial<Record<Skill, string>>;
+}) {
+  const [help, setHelp] = useState<Skill>();
+  return <View style={s.field}>{options.map(skill => {
+    const title = labels?.[skill] ?? skill;
+    const active = selected.includes(skill);
+    const open = help === skill;
+    return <View key={skill} style={s.field}>
+      <View style={[s.row, active && s.selected]}>
+        {select ? <Pressable accessibilityRole="button" accessibilityState={{ selected: active }}
+          style={s.trainingSkillName} onPress={() => select(skill)}>
+          <Text style={s.cardTitle}>{title}</Text>
+        </Pressable> : <Text style={[s.cardTitle, s.grow]}>{title}</Text>}
+        {active && <Ionicons name="checkmark-circle" size={20} color={colors.accent} />}
+        <Pressable accessibilityRole="button" accessibilityLabel={`Usos de ${title}`}
+          accessibilityState={{ expanded: open }} style={s.iconButton} onPress={() => setHelp(open ? undefined : skill)}>
+          <Ionicons name={open ? 'information-circle' : 'information-circle-outline'} size={21} color={colors.accent} />
+        </Pressable>
+      </View>
+      {open && <View style={s.powerDetails}>
+        <Text style={s.detailText}>{skillHelp[skill]}</Text>
+      </View>}
+    </View>;
+  })}</View>;
 }
 
 function PartnerFields({ values, update }: { values: Entry['fields']; update: (values: Entry['fields']) => void }) {
@@ -303,18 +331,27 @@ function PartnerFields({ values, update }: { values: Entry['fields']; update: (v
 }
 
 function CharacterEditor({ character, save, close }: {
-  character?: Character; save: (identity: Identity, profile: SkillProfile, powers?: Entry[]) => void; close: () => void;
+  character?: Character;
+  save: (identity: Identity, profile: SkillProfile, powers?: Entry[], training?: Sheet['skills']) => void;
+  close: () => void;
 }) {
   const profile = character?.sheet.skillProfile ?? defaultProfile;
   const [identity, setIdentity] = useState<Identity>({
     name: character?.name ?? '', race: character?.race, raceSelection: character?.raceSelection, characterClass: character?.characterClass,
     origin: character?.origin, deity: character?.deity,
   });
-  const [level, setLevel] = useState(String(profile.level));
-  const [scores, setScores] = useState(() => Object.fromEntries(attributes.map(key =>
-    [key, String(profile.attributes[key] - (profile.racialModifiers?.[key] ?? 0))])));
-  const [armor, setArmor] = useState(String(profile.armor));
-  const [shield, setShield] = useState(String(profile.shield));
+  const [level, setLevel] = useState(() => Number.isInteger(profile.level) ? Math.min(20, Math.max(1, profile.level)) : 1);
+  const [step, setStep] = useState<'identity' | 'attributes' | 'skills'>('identity');
+  const [method, setMethod] = useState<'points' | 'roll' | 'free'>(character ? 'free' : 'points');
+  const [freeScores, setFreeScores] = useState(() => Object.fromEntries(attributes.map(key =>
+    [key, character ? String(profile.attributes[key] - (profile.racialModifiers?.[key] ?? 0)) : ''])));
+  const [pointScores, setPointScores] = useState(defaultProfile.attributes);
+  const [rolls, setRolls] = useState<ReturnType<typeof rollAttributes>>([]);
+  const [assignments, setAssignments] = useState<Partial<Record<Attribute, number>>>({});
+  const [selectedRoll, setSelectedRoll] = useState<number>();
+  const [requiredSkill, setRequiredSkill] = useState<Skill>();
+  const [chosenSkills, setChosenSkills] = useState<Skill[]>([]);
+  const [intelligenceSkills, setIntelligenceSkills] = useState<Skill[]>([]);
   const [size, setSize] = useState(profile.size);
   const [photo, setPhoto] = useState(character?.photo);
   const [pickedPhoto, setPickedPhoto] = useState<string>();
@@ -325,6 +362,41 @@ function CharacterEditor({ character, save, close }: {
   const [referenceDetails, setReferenceDetails] = useState<{ field: 'origin' | 'characterClass' | 'deity'; name: string }>();
   const effects = racialEffects(identity.raceSelection ? identity.race : undefined, identity.raceSelection ?? emptyRaceSelection);
   const preview = pickedPhoto ?? portraitUri(photo);
+  const pointsLeft = attributeBudget - attributes.reduce((sum, key) => sum + attributeCost(pointScores[key]), 0);
+  const scores = attributes.map(key => {
+    if (method === 'points') return String(pointScores[key]);
+    if (method === 'free') return freeScores[key];
+    const index = assignments[key];
+    return index === undefined ? '' : String(rolls[index].score);
+  });
+  const missingIdentity = identityFields.filter(({ key }) => key !== 'deity' && !identity[key]?.trim());
+  const canAdvance = !busy && missingIdentity.length === 0;
+  const attributesComplete = scores.every(integer);
+  const training = identity.characterClass ? classTraining[identity.characterClass] : undefined;
+  const trainedByClass = new Set([...(training?.required ?? []), ...(requiredSkill ? [requiredSkill] : []), ...chosenSkills]);
+  const intelligence = attributesComplete ? Number(scores[attributes.indexOf('Int')]) + effects.modifiers.Int : 0;
+  const intelligenceOptions = skills.filter(skill => !trainedByClass.has(skill));
+  const intelligenceCount = Math.min(Math.max(0, intelligence), intelligenceOptions.length);
+  const trainedByIntelligence = intelligenceSkills.filter(skill => !trainedByClass.has(skill)).slice(0, intelligenceCount);
+  const skillsComplete = !!training && (!training.alternative || !!requiredSkill) && chosenSkills.length === training.count;
+  const readyToSave = !busy && !!identity.name.trim() && attributesComplete && (
+    !!character || (canAdvance && skillsComplete && trainedByIntelligence.length === intelligenceCount)
+  );
+
+  function resetTraining() {
+    setRequiredSkill(undefined);
+    setChosenSkills([]);
+  }
+
+  function adjustPoints(key: Attribute, delta: number) {
+    setPointScores(previous => {
+      const score = previous[key] + delta;
+      if (score < -1 || score > 4) return previous;
+      const next = { ...previous, [key]: score };
+      const spent = attributes.reduce((sum, attribute) => sum + attributeCost(next[attribute]), 0);
+      return spent <= attributeBudget ? next : previous;
+    });
+  }
 
   async function pickPhoto() {
     setBusy(true);
@@ -339,14 +411,7 @@ function CharacterEditor({ character, save, close }: {
   }
 
   async function submit() {
-    if (!integer(level) || Number(level) < 1 || Number(level) > 20 || !Object.values(scores).every(integer)) {
-      Alert.alert('Revise a ficha', 'Informe um nível de 1 a 20 e valores inteiros para os atributos.');
-      return;
-    }
-    if (![armor, shield].every(value => integer(value) && Number(value) >= 0)) {
-      Alert.alert('Revise as penalidades', 'Informe valores inteiros maiores ou iguais a zero.');
-      return;
-    }
+    if (!readyToSave) return;
     const cleaned = { name: identity.name.trim(), race: identity.race?.trim(), raceSelection: identity.raceSelection, characterClass: identity.characterClass?.trim(),
       origin: identity.origin?.trim(), deity: identity.deity?.trim() };
     setBusy(true);
@@ -358,11 +423,16 @@ function CharacterEditor({ character, save, close }: {
         savedPhoto = `rubi20-personagem-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}${extension}`;
         await source.copy(new File(Paths.document, savedPhoto));
       }
-      const totals = Object.fromEntries(attributes.map(key => [key, Number(scores[key]) + effects.modifiers[key]])) as SkillProfile['attributes'];
+      const totals = Object.fromEntries(attributes.map((key, index) =>
+        [key, Number(scores[index]) + effects.modifiers[key]])) as SkillProfile['attributes'];
+      const trainedSkills = !character && training ? Object.fromEntries(
+        [...trainedByClass, ...trainedByIntelligence].map(skill => [
+          skill, { trained: true, ...(skill === 'Ofício' && training.craftSpecialty ? { specialty: training.craftSpecialty } : {}) },
+        ]),
+      ) : undefined;
       save({ ...cleaned, photo: savedPhoto }, {
-        ...profile, level: Number(level), attributes: totals, racialModifiers: effects.modifiers,
-        size, armor: Number(armor), shield: Number(shield),
-      }, identity.raceSelection || character?.raceSelection ? effects.powers : undefined);
+        ...profile, level, attributes: totals, racialModifiers: effects.modifiers, size,
+      }, identity.raceSelection || character?.raceSelection ? effects.powers : undefined, trainedSkills);
     } catch {
       Alert.alert('Não foi possível salvar a foto', 'Escolha a imagem novamente e tente salvar.');
     } finally {
@@ -373,7 +443,7 @@ function CharacterEditor({ character, save, close }: {
     const { name, selection } = raceDetails;
     const details = racialEffects(name, selection);
     const groups = racialGroups(name, selection);
-    return <Overlay title={name} close={() => setRaceDetails(undefined)}>
+    return <Overlay title={name} close={() => setRaceDetails(undefined)} footer={
       <Pressable accessibilityRole="button" disabled={!details.complete} style={[s.primary, !details.complete && s.disabled]}
         onPress={() => {
           setIdentity(previous => ({ ...previous, race: name, raceSelection: selection }));
@@ -383,6 +453,7 @@ function CharacterEditor({ character, save, close }: {
         }}>
         <Text style={s.primaryText}>Selecionar {name}</Text>
       </Pressable>
+    }>
       <Text style={s.cardTitle}>Modificadores de atributos</Text>
       <Text style={s.caption}>{attributes.filter(key => details.modifiers[key]).map(key =>
         `${attributeNames[key]} ${signed(details.modifiers[key])}`).join(' · ') || 'Escolha os bônus abaixo.'}</Text>
@@ -413,12 +484,14 @@ function CharacterEditor({ character, save, close }: {
   if (referenceDetails) {
     const { field, name } = referenceDetails;
     const origin = field === 'origin' ? originDetails[name] : undefined;
-    return <Overlay title={name} close={() => setReferenceDetails(undefined)}>
+    return <Overlay title={name} close={() => setReferenceDetails(undefined)} footer={
       <Pressable accessibilityRole="button" style={s.primary} onPress={() => {
+        if (field === 'characterClass' && identity.characterClass !== name) resetTraining();
         setIdentity(previous => ({ ...previous, [field]: name }));
         setReferenceDetails(undefined);
         setChoice(undefined);
       }}><Text style={s.primaryText}>Selecionar {name}</Text></Pressable>
+    }>
       {origin ? <>
         <Text style={s.cardTitle} accessibilityRole="header">Descrição</Text>
         <Text style={s.detailText}>{origin[0]}</Text>
@@ -448,6 +521,7 @@ function CharacterEditor({ character, save, close }: {
         setReferenceDetails({ field: choice, name: value });
         return;
       }
+      if (choice === 'characterClass') resetTraining();
       setIdentity(previous => choice === 'race'
         ? { ...previous, race: undefined, raceSelection: undefined }
         : { ...previous, [choice]: value });
@@ -456,8 +530,9 @@ function CharacterEditor({ character, save, close }: {
 
     return <Overlay title={`Escolher ${label.toLowerCase()}`} close={() => setChoice(undefined)}>
       <Field label={`Pesquisar ${label.toLowerCase()}`} value={query} onChange={setQuery} />
-      {!!identity[choice] && <Pressable accessibilityRole="button" style={s.row} onPress={() => select()}>
-        <Text style={s.cardTitle}>Limpar seleção</Text>
+      {(choice === 'deity' || !!identity[choice]) && <Pressable accessibilityRole="button"
+        accessibilityState={choice === 'deity' ? { selected: !identity.deity } : undefined} style={s.row} onPress={() => select()}>
+        <Text style={s.cardTitle}>{choice === 'deity' ? 'Sem divindade' : 'Limpar seleção'}</Text>
       </Pressable>}
       {results.map(({ title, options }) => <View key={title} style={s.field}>
         {!!title && <Text accessibilityRole="header" style={s.cardTitle}>{title}</Text>}
@@ -475,44 +550,163 @@ function CharacterEditor({ character, save, close }: {
     </Overlay>;
   }
 
-  return <Overlay title={character ? 'Editar personagem' : 'Novo personagem'} close={() => { if (!busy) close(); }}>
-    <View style={s.hero}>
-      <CharacterPortrait key={preview} uri={preview} />
-      <View style={s.heroText}>
-        <Pressable accessibilityRole="button" disabled={busy} style={[s.primary, busy && s.disabled]} onPress={pickPhoto}>
-          <Text style={s.primaryText}>{preview ? 'Trocar foto' : 'Escolher foto'}</Text>
-        </Pressable>
-        {!!preview && <Pressable accessibilityRole="button" disabled={busy} onPress={() => { setPickedPhoto(undefined); setPhoto(undefined); }}>
-          <Text style={s.caption}>Remover foto</Text>
-        </Pressable>}
+  const showIdentity = !!character || step === 'identity';
+  const showAttributes = !!character || step === 'attributes';
+  const formTitle = character ? 'Editar personagem' : showIdentity ? 'Novo personagem' : showAttributes ? 'Atributos' : 'Perícias treinadas';
+
+  return <Overlay title={formTitle} close={() => {
+    if (busy) return;
+    if (!character && !showIdentity) setStep(showAttributes ? 'identity' : 'attributes');
+    else close();
+  }}>
+    {showIdentity && <>
+      <View style={s.hero}>
+        <CharacterPortrait key={preview} uri={preview} />
+        <View style={s.heroText}>
+          <Pressable accessibilityRole="button" disabled={busy} style={[s.primary, busy && s.disabled]} onPress={pickPhoto}>
+            <Text style={s.primaryText}>{preview ? 'Trocar foto' : 'Escolher foto'}</Text>
+          </Pressable>
+          {!!preview && <Pressable accessibilityRole="button" disabled={busy} onPress={() => { setPickedPhoto(undefined); setPhoto(undefined); }}>
+            <Text style={s.caption}>Remover foto</Text>
+          </Pressable>}
+        </View>
       </View>
-    </View>
-    {identityFields.map(({ key, label }) => key !== 'name' ?
-      <View key={key} style={s.field}>
-        <Text style={s.label}>{label}</Text>
-        <Pressable accessibilityRole="button" accessibilityLabel={`${label}: ${identity[key] || 'Selecionar'}`}
-          disabled={busy} style={[s.input, s.choiceInput]} onPress={() => { setQuery(''); setChoice(key); }}>
-          <Text style={[s.grow, { color: identity[key] ? colors.ink : colors.muted }]}>{identity[key] || 'Selecionar'}</Text>
-          <Ionicons name="chevron-down" size={18} color={colors.accent} />
-        </Pressable>
-      </View> :
-      <Field key={key} label={label} value={identity[key]}
-        onChange={value => setIdentity(previous => ({ ...previous, [key]: value }))} />)}
-    <Field label="Nível (1 a 20)" value={level} onChange={setLevel} />
-    <Text style={s.cardTitle}>Atributos</Text>
-    <View style={s.grid}>{attributes.map(key => <View key={key} style={s.profileField}>
-      <Field label={attributeNames[key]} value={scores[key]} onChange={value => setScores(previous => ({ ...previous, [key]: value }))} />
-      {attributeBonus({ racialModifiers: effects.modifiers }, key, scores[key])}
-    </View>)}</View>
-    <Text style={s.cardTitle}>Tamanho e penalidades</Text>
-    <View style={s.wrap}>{sizes.map(option => <Chip key={option} label={option} active={size === option} onPress={() => setSize(option)} />)}</View>
-    <View style={s.grid}>
-      <View style={s.profileField}><Field label="Penalidade da armadura" value={armor} onChange={setArmor} /></View>
-      <View style={s.profileField}><Field label="Penalidade do escudo" value={shield} onChange={setShield} /></View>
-    </View>
-    <Pressable accessibilityRole="button" disabled={busy || !identity.name.trim()} style={[s.primary, (busy || !identity.name.trim()) && s.disabled]} onPress={submit}>
-      <Text style={s.primaryText}>{character ? 'Salvar personagem' : 'Criar personagem'}</Text>
-    </Pressable>
+      {identityFields.map(({ key, label }) => key !== 'name' ?
+        <View key={key} style={s.field}>
+          <Text style={s.label}>{label}</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel={`${label}: ${identity[key] || (key === 'deity' ? 'Sem divindade' : 'Selecionar')}`}
+            disabled={busy} style={[s.input, s.choiceInput]} onPress={() => { setQuery(''); setChoice(key); }}>
+            <Text style={[s.grow, { color: identity[key] ? colors.ink : colors.muted }]}>{identity[key] || (key === 'deity' ? 'Sem divindade' : 'Selecionar')}</Text>
+            <Ionicons name="chevron-down" size={18} color={colors.accent} />
+          </Pressable>
+        </View> :
+        <Field key={key} label={label} value={identity[key]}
+          onChange={value => setIdentity(previous => ({ ...previous, [key]: value }))} />)}
+      <View style={s.field}>
+        <Text style={s.label}>Nível (1 a 20)</Text>
+        <View style={s.row}>
+          <Action icon="remove" label="Diminuir nível" disabled={busy || level === 1}
+            onPress={() => setLevel(previous => Math.max(1, previous - 1))} />
+          <Text style={[s.cardTitle, s.grow, s.levelValue]} accessibilityLiveRegion="polite"
+            accessibilityLabel={`Nível ${level} de 20`}>{level}</Text>
+          <Action icon="add" label="Aumentar nível" disabled={busy || level === 20}
+            onPress={() => setLevel(previous => Math.min(20, previous + 1))} />
+        </View>
+      </View>
+    </>}
+    {!character && showIdentity && <>
+      {!!missingIdentity.length && <Text style={s.caption}>
+        Campos obrigatórios pendentes: {missingIdentity.map(({ label }) => label.toLowerCase()).join(', ')}.
+      </Text>}
+      <Pressable accessibilityRole="button" disabled={!canAdvance} accessibilityState={{ disabled: !canAdvance }}
+        style={[s.primary, !canAdvance && s.disabled]} onPress={() => setStep('attributes')}>
+        <Text style={s.primaryText}>Próximo</Text>
+      </Pressable>
+    </>}
+    {showAttributes && <>
+      {character ? <Text style={s.cardTitle}>Atributos</Text> :
+        <Pressable accessibilityRole="button" disabled={busy} style={s.row} onPress={() => setStep('identity')}>
+          <Ionicons name="chevron-back" size={18} color={colors.accent} />
+          <Text style={s.cardTitle}>Voltar</Text>
+        </Pressable>}
+      {!character && <View style={s.wrap}>
+        <Chip label="Por pontos" active={method === 'points'} onPress={() => setMethod('points')} />
+        <Chip label="Por rolagem" active={method === 'roll'} onPress={() => setMethod('roll')} />
+        <Chip label="Livre" active={method === 'free'} onPress={() => setMethod('free')} />
+      </View>}
+      {method === 'points' && <Text style={s.label} accessibilityLiveRegion="polite">Pontos disponíveis: {pointsLeft}</Text>}
+      {method === 'roll' && <>
+        <Text style={s.caption}>Role 4d6 por valor, descartando o menor dado. Se a soma dos modificadores ficar abaixo de 6, o menor valor é rolado novamente.</Text>
+        {rolls.length === 0 ? <Pressable accessibilityRole="button" style={s.primary} onPress={() => setRolls(rollAttributes())}>
+          <Text style={s.primaryText}>Rolar atributos</Text>
+        </Pressable> : <>
+          <Text style={s.label}>Selecione um resultado e toque no atributo.</Text>
+          <View style={s.wrap}>{rolls.map(({ total, score }, index) => !Object.values(assignments).includes(index) &&
+            <Chip key={index} label={`${signed(score)} (${total})`} active={selectedRoll === index} onPress={() =>
+              setSelectedRoll(selectedRoll === index ? undefined : index)} />
+          )}</View>
+        </>}
+      </>}
+      <View style={s.grid}>{attributes.map((key, index) => <View key={key} style={s.profileField}>
+        {method === 'free' ? <Field label={attributeNames[key]} value={scores[index]} onChange={value =>
+          setFreeScores(previous => ({ ...previous, [key]: value }))} /> : <View style={s.field}>
+          <Text style={s.label}>{attributeNames[key]}</Text>
+          {method === 'points' ? <View style={[s.input, s.choiceInput]}>
+            <Action icon="remove" label={`Diminuir ${attributeNames[key]}`} disabled={busy || pointScores[key] === -1}
+              onPress={() => adjustPoints(key, -1)} />
+            <Text style={[s.cardTitle, s.grow, s.levelValue]}>{signed(pointScores[key])}</Text>
+            <Action icon="add" label={`Aumentar ${attributeNames[key]}`} disabled={
+              busy || pointScores[key] === 4 || attributeCost(pointScores[key] + 1) - attributeCost(pointScores[key]) > pointsLeft
+            } onPress={() => adjustPoints(key, 1)} />
+          </View> : <View style={[s.input, s.choiceInput]}>
+            <Pressable accessibilityRole="button" accessibilityLabel={`Atribuir resultado a ${attributeNames[key]}`}
+              disabled={busy || selectedRoll === undefined} style={s.grow} onPress={() => {
+                if (selectedRoll === undefined) return;
+                setAssignments(previous => Object.values(previous).includes(selectedRoll)
+                  ? previous : { ...previous, [key]: selectedRoll });
+                setSelectedRoll(undefined);
+              }}>
+              <Text style={s.cardTitle}>{scores[index] === '' ? '—' : signed(Number(scores[index]))}</Text>
+            </Pressable>
+            {assignments[key] !== undefined && <Action icon="close" label={`Remover resultado de ${attributeNames[key]}`}
+              disabled={busy} onPress={() => setAssignments(previous => ({ ...previous, [key]: undefined }))} />}
+          </View>}
+        </View>}
+        {attributeBonus({ racialModifiers: effects.modifiers }, key, scores[index])}
+      </View>)}</View>
+      {character ? <Pressable accessibilityRole="button" disabled={!readyToSave}
+        style={[s.primary, !readyToSave && s.disabled]} onPress={submit}>
+        <Text style={s.primaryText}>Salvar personagem</Text>
+      </Pressable> : <Pressable accessibilityRole="button" disabled={!attributesComplete || !canAdvance}
+        style={[s.primary, (!attributesComplete || !canAdvance) && s.disabled]} onPress={() => setStep('skills')}>
+        <Text style={s.primaryText}>Próximo</Text>
+      </Pressable>}
+    </>}
+    {!character && step === 'skills' && training && <>
+      <Pressable accessibilityRole="button" disabled={busy} style={s.row} onPress={() => setStep('attributes')}>
+        <Ionicons name="chevron-back" size={18} color={colors.accent} />
+        <Text style={s.cardTitle}>Voltar</Text>
+      </Pressable>
+      <Text style={s.cardTitle}>{identity.characterClass}</Text>
+      <Text style={s.label}>Treinamento automático</Text>
+      <TrainingSkillList options={training.required} selected={training.required}
+        labels={training.craftSpecialty ? { Ofício: `Ofício (${training.craftSpecialty})` } : undefined} />
+      {!!training.alternative && <>
+        <Text style={s.label}>Escolha uma das duas perícias</Text>
+        <TrainingSkillList options={training.alternative} selected={requiredSkill ? [requiredSkill] : []}
+          select={skill => {
+            setRequiredSkill(skill);
+            setChosenSkills(previous => previous.filter(chosen => chosen !== skill));
+          }} />
+      </>}
+      <Text style={s.label} accessibilityLiveRegion="polite">
+        Escolha {training.count} perícias adicionais · {chosenSkills.length}/{training.count}
+      </Text>
+      <TrainingSkillList options={training.options.filter(skill => skill !== requiredSkill)} selected={chosenSkills}
+        select={skill =>
+          setChosenSkills(previous => previous.includes(skill) ? previous.filter(chosen => chosen !== skill)
+            : previous.length < training.count ? [...previous, skill] : previous)} />
+      <View style={s.card}>
+        <Text style={s.cardTitle} accessibilityRole="header">Perícias por Inteligência</Text>
+        {intelligenceCount > 0 ? <>
+          <Text style={s.label} accessibilityLiveRegion="polite">
+            Inteligência {signed(intelligence)} · {trainedByIntelligence.length}/{intelligenceCount} escolhidas
+          </Text>
+          <Text style={s.caption}>Escolha entre as perícias que ainda não são treinadas.</Text>
+          <TrainingSkillList options={intelligenceOptions} selected={trainedByIntelligence}
+            select={skill =>
+              setIntelligenceSkills(previous => {
+                const selected = previous.filter(item => !trainedByClass.has(item)).slice(0, intelligenceCount);
+                if (selected.includes(skill)) return selected.filter(item => item !== skill);
+                return selected.length < intelligenceCount ? [...selected, skill] : selected;
+              })} />
+        </> : <Text style={s.caption}>Inteligência {signed(intelligence)} · 0 perícias adicionais</Text>}
+      </View>
+      <Pressable accessibilityRole="button" disabled={!readyToSave}
+        style={[s.primary, !readyToSave && s.disabled]} onPress={submit}>
+        <Text style={s.primaryText}>Criar personagem</Text>
+      </Pressable>
+    </>}
   </Overlay>;
 }
 
@@ -1159,7 +1353,7 @@ function Rubi20() {
     setDestination(next);
   }
 
-  function saveCharacter(identity: Identity, skillProfile: SkillProfile, powers?: Entry[]) {
+  function saveCharacter(identity: Identity, skillProfile: SkillProfile, powers?: Entry[], training?: Sheet['skills']) {
     if (!identity.name || !characters) return;
     function updateSheet(sheet: Sheet): Sheet {
       if (!powers) return { ...sheet, skillProfile };
@@ -1174,7 +1368,9 @@ function Rubi20() {
         { ...item, ...identity, sheet: updateSheet(item.sheet) } : item));
     } else {
       const id = Date.now().toString(36) + Math.random().toString(36).slice(2);
-      setCharacters(previous => [...(previous ?? []), { id, ...identity, sheet: updateSheet(initial) }]);
+      setCharacters(previous => [...(previous ?? []), {
+        id, ...identity, sheet: updateSheet({ ...initial, skills: training ?? initial.skills }),
+      }]);
     }
     setCharacterEditor(undefined);
   }
@@ -1248,6 +1444,8 @@ const s = StyleSheet.create({
   title: { color: colors.ink, fontFamily: serif, fontWeight: '700', fontSize: 26, flex: 1 },
   overlayTitle: { color: colors.ink, fontFamily: serif, fontSize: 23, flex: 1 },
   content: { width: '100%', maxWidth: 660, alignSelf: 'center', padding: 18, gap: 12 },
+  footer: { borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.bg },
+  footerContent: { width: '100%', maxWidth: 660, alignSelf: 'center', paddingHorizontal: 18, paddingVertical: 12 },
   hero: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: colors.card, borderRadius: 20, borderWidth: 1, borderColor: colors.border, overflow: 'hidden' },
   ruby: { width: 102, height: 112 },
   heroText: { flex: 1, gap: 6, paddingRight: 12 },
@@ -1270,6 +1468,7 @@ const s = StyleSheet.create({
   skillHeader: { flexShrink: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 12 },
   skillName: { flexShrink: 1 },
   skillHelp: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  trainingSkillName: { flex: 1, minHeight: 44, justifyContent: 'center' },
   skillHint: { color: colors.muted, fontSize: 13, marginVertical: 4 },
   helpOverlay: { flex: 1, backgroundColor: 'rgba(12, 7, 20, 0.78)', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24 },
   helpDialog: { width: '100%', maxWidth: 450, maxHeight: '85%', padding: 18, gap: 15, borderWidth: 1,
@@ -1290,8 +1489,16 @@ const s = StyleSheet.create({
   empty: { color: colors.muted, paddingVertical: 22, textAlign: 'center' },
   field: { gap: 5 },
   levelRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, padding: 10, borderRadius: 8, backgroundColor: colors.card },
-  powerDetails: { gap: 10, padding: 12, borderRadius: 8, backgroundColor: colors.card },
+  powerBook: { borderWidth: 1, borderColor: colors.border, borderRadius: 12, backgroundColor: colors.card, overflow: 'hidden' },
+  powerBookHeader: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 10 },
+  powerBookHeaderOpen: { backgroundColor: colors.selected, borderBottomWidth: 1, borderBottomColor: colors.border },
+  powerBookList: { paddingHorizontal: 14, paddingVertical: 4 },
+  powerItemDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+  powerItemHeader: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8 },
+  powerItemTitle: { color: colors.ink, fontSize: 14, fontWeight: '600' },
+  powerDetails: { gap: 10, padding: 12, marginBottom: 8, borderRadius: 8, backgroundColor: colors.bg },
   levelNumber: { width: 42 },
+  levelValue: { textAlign: 'center' },
   detailText: { color: colors.ink, fontSize: 15, lineHeight: 22 },
   label: { color: colors.muted, fontWeight: '600', fontSize: 13 },
   input: { borderWidth: 1, borderColor: colors.border, borderRadius: 10, backgroundColor: colors.card, color: colors.ink, paddingHorizontal: 12, paddingVertical: 10, minHeight: 44, fontSize: 15 },
