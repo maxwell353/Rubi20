@@ -31,20 +31,28 @@ const requiresTraining = new Set<Skill>([
 const armorSkills = new Set<Skill>(['Acrobacia', 'Furtividade', 'Ladinagem']);
 const stealthBySize: Record<Size, number> = { Minúsculo: 5, Pequeno: 2, Médio: 0, Grande: -2, Enorme: -5, Colossal: -10 };
 
-export type SkillValue = { trained: boolean; attribute?: Attribute; other?: number; specialty?: string; bonus?: string };
+export type SkillPart = 'half' | 'attributeValue' | 'training' | 'other';
+export type SkillValue = {
+  trained: boolean;
+  attribute?: Attribute;
+  other?: number;
+  specialty?: string;
+  bonus?: string;
+  overrides?: Partial<Record<SkillPart, number>>;
+};
 export const isCraft = (skill: Skill) => skill === 'Ofício' || skill === 'Ofício 2';
 export const signed = (value: number) => value < 0 ? String(value) : '+' + value;
 
 export function skillTotal(skill: Skill, value: SkillValue | undefined, profile: SkillProfile) {
   const attribute = value?.attribute ?? definitions[skill];
-  const attributeValue = profile.attributes[attribute];
+  const attributeValue = value?.overrides?.attributeValue ?? profile.attributes[attribute];
   const available = !requiresTraining.has(skill) || !!value?.trained;
-  const half = Math.floor(profile.level / 2);
-  const training = value?.trained ? (profile.level >= 15 ? 6 : profile.level >= 7 ? 4 : 2) : 0;
+  const half = value?.overrides?.half ?? Math.floor(profile.level / 2);
+  const training = value?.overrides?.training ?? (value?.trained ? (profile.level >= 15 ? 6 : profile.level >= 7 ? 4 : 2) : 0);
   const armor = armorSkills.has(skill) ? profile.armor + profile.shield : 0;
   const size = skill === 'Furtividade' ? stealthBySize[profile.size] : 0;
   // The old editor stored a total. At the default profile only the training bonus needs to be subtracted.
-  const other = value?.other ?? (value?.bonus === undefined ? 0 : Number(value.bonus) - (value.trained ? 2 : 0));
+  const other = value?.overrides?.other ?? value?.other ?? (value?.bonus === undefined ? 0 : Number(value.bonus) - (value.trained ? 2 : 0));
   return { available, attribute, attributeValue, half, training, armor, size, other,
     total: available ? half + attributeValue + training + other + size - armor : 0 };
 }
