@@ -5,6 +5,7 @@ type Size = (typeof sizes)[number];
 export type SkillProfile = {
   level: number;
   attributes: Record<Attribute, number>;
+  racialModifiers?: Record<Attribute, number>;
   armor: number;
   shield: number;
   size: Size;
