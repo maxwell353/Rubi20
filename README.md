@@ -16,6 +16,12 @@ Em **Parceiros**, escolha um tipo do catálogo. O grau inicial é Iniciante, e a
 
 Em **Inventário**, abra o catálogo para pesquisar por nome e filtrar por categoria, subcategoria ou livro. Toque em um item para ler **Como usar e efeitos**, com a referência da descrição. Ao adicionar o item, a ficha recebe a descrição preenchida. Munições em pacote ocupam os espaços indicados para o pacote.
 
+Em **Magias**, pesquise o catálogo, consulte os detalhes e adicione magias à ficha. Em **Combate → Usar magia**, escolha a magia, configure o limite de conjuração, selecione os aprimoramentos e informe reduções aplicáveis. Confira o custo final e a expressão dos dados antes de confirmar. O lançamento desconta os PM e libera a rolagem digital.
+
+Em **Combate**, a ficha calcula Defesa, PV e PM a partir de raça, classe, nível, atributos e bônus de defesa cadastrados no equipamento. A conjuração mostra o atributo-chave disponível e calcula a CD como 10 + metade do nível arredondada para baixo + modificador. Para Arcanista, selecione o caminho para aplicar o atributo correto. Ajustes manuais podem ser restaurados para os valores automáticos.
+
+Em **Habilidades → Catálogo**, pesquise por nome, classe, raça ou origem e filtre por livro, tipo ou ativação. Abra o verbete para consultar efeitos, pré-requisitos e referência antes de adicionar à ficha. Em **Combate → Usar habilidade**, revise o efeito e o custo antes de confirmar o desconto de PV ou PM. Para custos variáveis ou condicionais, informe os valores da opção usada.
+
 ## Rodar no celular
 
 Você precisa do Docker Desktop em execução, com contêineres Linux, e de um celular na mesma rede local do computador. Na raiz do projeto, execute:

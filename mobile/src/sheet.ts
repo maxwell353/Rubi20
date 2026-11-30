@@ -1,4 +1,6 @@
 import { inventoryCatalog, inventoryCategories } from './inventoryCatalog';
+import { spellCatalog } from './spellCatalog';
+import { abilityCatalog } from './abilityCatalog';
 
 export const sections = [
   { id: 'skills', title: 'Perícias', icon: 'compass-outline' },
@@ -23,9 +25,23 @@ const damage = { key: 'damage', label: 'Dano (ex. 1d8+3)' };
 export const fields: Record<ListSection, Field[]> = {
   attacks: [name, { key: 'bonus', label: 'Bônus de ataque' }, damage, { key: 'critical', label: 'Crítico' }, description],
   abilities: [name, { key: 'activation', label: 'Ativação', options: ['Ativa', 'Passiva'] },
+    { key: 'costMode', label: 'Regra de custo', options: ['Fixo', 'Conforme o efeito'] },
     { key: 'mana', label: 'Custo em PM' }, { key: 'health', label: 'Custo em PV' },
-    { key: 'category', label: 'Categoria', options: ['Poder', 'Habilidade de classe', 'Habilidade de raça'] }, { key: 'type', label: 'Tipo', options: ['Combate', 'Destino', 'Magia', 'Concedido', 'Outro'] }, description],
-  spells: [name, { key: 'category', label: 'Tipo', options: ['Arcana', 'Divina', 'Universal'] }, { key: 'school', label: 'Escola', options: ['Abjuração', 'Adivinhação', 'Convocação', 'Encantamento', 'Evocação', 'Ilusão', 'Necromancia', 'Transmutação'] }, { key: 'circle', label: 'Círculo', options: ['1º', '2º', '3º', '4º', '5º'] }, damage, { key: 'casting', label: 'Execução', options: ['Padrão', 'Movimento', 'Livre', 'Completa', 'Reação', 'Outra'] }, { key: 'range', label: 'Alcance', options: ['Pessoal', 'Toque', 'Curto', 'Médio', 'Longo', 'Ilimitado'] }, { key: 'target', label: 'Alvo ou área' }, { key: 'effect', label: 'Efeito' }, { key: 'duration', label: 'Duração' }, { key: 'resistance', label: 'Resistência' }, description],
+    { key: 'category', label: 'Categoria', options: ['Poder', 'Habilidade de classe', 'Habilidade de raça'] },
+    { key: 'type', label: 'Tipo', options: ['Combate', 'Destino', 'Magia', 'Tormenta', 'Concedido', 'Classe', 'Racial', 'Origem', 'Grupo', 'Distinção', 'Outro'] },
+    { key: 'group', label: 'Classe, raça, origem ou devoção' }, { key: 'execution', label: 'Execução' },
+    { key: 'requirements', label: 'Pré-requisitos', multiline: true }, description],
+  spells: [
+    name, { key: 'category', label: 'Tipo', options: ['Arcana', 'Divina', 'Universal'] },
+    { key: 'school', label: 'Escola', options: ['Abjuração', 'Adivinhação', 'Convocação', 'Encantamento', 'Evocação', 'Ilusão', 'Necromancia', 'Transmutação'] },
+    { key: 'circle', label: 'Círculo', options: ['1º', '2º', '3º', '4º', '5º'] },
+    damage, { key: 'casting', label: 'Execução' }, { key: 'range', label: 'Alcance' },
+    { key: 'target', label: 'Alvo' }, { key: 'area', label: 'Área' }, { key: 'targetOrArea', label: 'Alvo ou área' },
+    { key: 'effect', label: 'Efeito' },
+    { key: 'duration', label: 'Duração' }, { key: 'resistance', label: 'Resistência' }, description,
+    { key: 'requirements', label: 'Componentes e requisitos', multiline: true },
+    { key: 'enhancements', label: 'Aprimoramentos', multiline: true },
+  ],
   inventory: [name, { key: 'category', label: 'Tipo de item', options: [...inventoryCategories, 'Equipamento', 'Consumível', 'Outro'] }, description, { key: 'space', label: 'Espaços por unidade' }, { key: 'quantity', label: 'Quantidade' }, { key: 'proficiency', label: 'Categoria da arma', options: ['Simples', 'Marcial', 'Exótica', 'Arma de fogo'] }, { key: 'purpose', label: 'Propósito', options: ['Corpo a corpo', 'À distância'] }, { key: 'grip', label: 'Empunhadura', options: ['Leve', 'Uma mão', 'Duas mãos'] }, { key: 'range', label: 'Alcance', options: ['Curto', 'Médio', 'Longo', 'Especial'] }, { key: 'skill', label: 'Perícia do ataque' }, { key: 'attribute', label: 'Soma atributo?', options: ['Sim', 'Não'] }, damage, { key: 'damageType', label: 'Tipo de dano' }, { key: 'critical', label: 'Crítico' }],
   allies: [name],
 };
@@ -68,13 +84,8 @@ export function attackTest(bonus: string | undefined) {
 
 export const catalog: Partial<Record<ListSection, Entry[]>> = {
   inventory: inventoryCatalog,
-  spells: [
-    { id: 'alarm', fields: { name: 'Alarme', category: 'Arcana', school: 'Abjuração', circle: '1º', casting: 'Padrão', range: 'Curto', duration: '1 dia', description: 'Protege uma área e avisa quando alguém entra.' } },
-  ],
-  abilities: [
-    { id: 'finesse', fields: { name: 'Acuidade com Arma', category: 'Poder', type: 'Combate', description: 'Permite usar Destreza com determinadas armas leves ou de arremesso.' } },
-    { id: 'throw', fields: { name: 'Arremesso Potente', category: 'Poder', type: 'Combate', description: 'Permite usar Força em ataques com armas de arremesso.' } },
-  ],
+  spells: spellCatalog,
+  abilities: abilityCatalog,
 };
 
 export const conditions = 'Abalado|Agarrado|Alquebrado|Apavorado|Atordoado|Caído|Cego|Confuso|Debilitado|Desprevenido|Doente|Em chamas|Enfeitiçado|Enjoado|Enredado|Envenenado|Esmorecido|Exausto|Fascinado|Fatigado|Fraco|Frustrado|Imóvel|Inconsciente|Indefeso|Lento|Ofuscado|Paralisado|Petrificado|Sangrando|Sobrecarregado|Surdo|Surpreendido|Vulnerável'.split('|');
