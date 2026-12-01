@@ -22,6 +22,26 @@ Em **Combate**, a ficha calcula Defesa, PV e PM a partir de raça, classe, níve
 
 Em **Habilidades → Catálogo**, pesquise por nome, classe, raça ou origem e filtre por livro, tipo ou ativação. Abra o verbete para consultar efeitos, pré-requisitos e referência antes de adicionar à ficha. Em **Combate → Usar habilidade**, revise o efeito e o custo antes de confirmar o desconto de PV ou PM. Para custos variáveis ou condicionais, informe os valores da opção usada.
 
+## Builds de personagem
+
+Na **Home → Builds**, abra a build de exemplo, crie um roteiro ou importe o conteúdo compartilhado por outro jogador. As builds salvas ficam neste aparelho. **Usar build** cria a ficha no nível 1 com atributos, perícias treinadas e os registros iniciais reconhecidos nos catálogos. Para raças com escolhas, a ficha preenche opções iniciais que podem ser ajustadas no editor do personagem.
+
+Use **Subir de nível** na Home da ficha para consultar os poderes, magias, equipamentos e notas previstos no roteiro. Cada personagem guarda a versão da build escolhida na criação.
+
+## Gerador de ameaças
+
+Em **Home → Bestiário → +**, crie um monstro ou NPC pelas etapas de informações gerais, atributos e perícias, ataques, habilidades, magias, tesouro e equipamentos, e resumo. O gerador usa as tabelas de deslocamento e parâmetros por ND e papel do *Manual de Criação de Ameaças* de Ameaças de Arton. Os valores sugeridos podem ser ajustados. A ficha final guarda ataques, condições, habilidades, magias e rolagens, e é salva no Bestiário do aparelho.
+
+## Área do mestre
+
+Em **Home → Campanhas**, crie ou abra uma campanha. A Home da campanha reúne monstros, mapas, NPCs e biblioteca. Adicione criaturas do Bestiário, crie NPCs simples ou use o Gerador de Ameaças. Mapas, livros e outros materiais podem ser importados do aparelho em PDF e abertos pelo menu de arquivos do sistema.
+
+Em **Combate**, cada criatura adicionada tem seus próprios PV e PM, inclusive quando o encontro usa várias cópias do mesmo monstro. Abra as ações da criatura para rolar ataques e usar habilidades e magias. **Anotações** guarda os apontamentos do mestre. **Consulta rápida** encontra por nome ameaças, NPCs e PDFs cadastrados no aparelho e permite adicioná-los à campanha.
+
+Na lista de campanhas, toque na estrela para favoritar ou em **Usar como modelo** para copiar a preparação e começar um novo encontro.
+
+O lápis no cartão **Área do Mestre** edita os dados e a foto da campanha. **Roteiro da aventura** organiza ganchos, cenas, viagens, perigos e desfechos. Os geradores na Home criam itens mágicos, itens superiores e recompensas por ND. Os resultados podem ser guardados na campanha para consulta durante a mesa.
+
 ## Rodar no celular
 
 Você precisa do Docker Desktop em execução, com contêineres Linux, e de um celular na mesma rede local do computador. Na raiz do projeto, execute:

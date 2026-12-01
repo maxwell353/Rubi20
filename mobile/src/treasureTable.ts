@@ -1,0 +1,26 @@
+// Tormenta20 Jogo do Ano, Tabela 8-1 (pp. 328–329).
+type TreasureRow = { money: [number, string][]; items: [number, string][] };
+export const treasureTable: Record<string, TreasureRow> = {
+  "1/4": { money: [[30, "—"], [70, "1d6x10 TC"], [95, "1d4x100 TC"], [100, "1d6x10 T$"]], items: [[50, "—"], [75, "Diverso"], [100, "Equipamento"]] },
+  "1/2": { money: [[25, "—"], [70, "2d6x10 TC"], [95, "2d8x10 T$"], [100, "1d4x100 T$"]], items: [[45, "—"], [70, "Diverso"], [100, "Equipamento"]] },
+  "1": { money: [[20, "—"], [70, "3d8x10 T$"], [95, "4d12x10 T$"], [100, "1 riqueza menor"]], items: [[40, "—"], [65, "Diverso"], [90, "Equipamento"], [100, "1 poção"]] },
+  "2": { money: [[15, "—"], [55, "3d10x10 T$"], [85, "2d4x100 T$"], [95, "2d6+1x100 T$"], [100, "1 riqueza menor"]], items: [[30, "—"], [40, "Diverso"], [70, "Equipamento"], [90, "1 poção"], [100, "Superior (1 melhoria)"]] },
+  "3": { money: [[10, "—"], [20, "4d12x10 T$"], [60, "1d4x100 T$"], [90, "1d8x10 TO"], [100, "1d3 riquezas menores"]], items: [[25, "—"], [35, "Diverso"], [60, "Equipamento"], [85, "1 poção"], [100, "Superior (1 melhoria)"]] },
+  "4": { money: [[10, "—"], [50, "1d6x100 T$"], [80, "1d12x100 T$"], [90, "1 riqueza menor+%"], [100, "1d3 riquezas menores+%"]], items: [[20, "—"], [30, "Diverso"], [55, "Equipamento2D"], [80, "1 poção+%"], [100, "Superior (1 melhoria)2D"]] },
+  "5": { money: [[15, "—"], [65, "1d8x100 T$"], [95, "3d4x10 TO"], [100, "1 riqueza média"]], items: [[20, "—"], [70, "1 poção"], [90, "Superior (1 melhoria)"], [100, "Superior (2 melhorias)"]] },
+  "6": { money: [[15, "—"], [60, "2d6x100 T$"], [90, "2d10x100 T$"], [100, "1d3+1 riquezas menores"]], items: [[20, "—"], [65, "1 poção+%"], [95, "Superior (1 melhoria)"], [100, "Superior (2 melhorias)2D"]] },
+  "7": { money: [[10, "—"], [60, "2d8x100 T$"], [90, "2d12x10 TO"], [100, "1d4+1 riquezas menores"]], items: [[20, "—"], [60, "1d3 poções"], [90, "Superior (2 melhorias)"], [100, "Superior (3 melhorias)"]] },
+  "8": { money: [[10, "—"], [55, "2d10x100 T$"], [95, "1d4+1 riquezas menores"], [100, "1 riqueza média+%"]], items: [[20, "—"], [75, "1d3 poções"], [95, "Superior (2 melhorias)"], [100, "Superior (3 melhorias)2D"]] },
+  "9": { money: [[10, "—"], [35, "1 riqueza média"], [85, "4d6x100 T$"], [100, "1d3 riquezas médias"]], items: [[20, "—"], [70, "1 poção+%"], [95, "Superior (3 melhorias)"], [100, "Mágico (menor)"]] },
+  "10": { money: [[10, "—"], [30, "4d6x100 T$"], [85, "4d10x10 TO"], [100, "1d3+1 riquezas médias"]], items: [[50, "—"], [75, "1d3+1 poções"], [90, "Superior (3 melhorias)"], [100, "Mágico (menor)"]] },
+  "11": { money: [[10, "—"], [45, "2d4x1.000 T$"], [85, "1d3 riquezas médias"], [100, "2d6x100 TO"]], items: [[45, "—"], [70, "1d4+1 poções"], [90, "Superior (3 melhorias)"], [100, "Mágico (menor)2D"]] },
+  "12": { money: [[10, "—"], [45, "1 riqueza média+%"], [80, "2d6x1.000 T$"], [100, "1d4+1 riquezas médias"]], items: [[45, "—"], [70, "1d3+1 poções+%"], [85, "Superior (4 melhorias)"], [100, "Mágico (menor)"]] },
+  "13": { money: [[10, "—"], [45, "4d4x1.000 T$"], [80, "1d3+1 riquezas médias"], [100, "4d6x100 TO"]], items: [[40, "—"], [65, "1d4+1 poções+%"], [95, "Superior (4 melhorias)"], [100, "Mágico (médio)"]] },
+  "14": { money: [[10, "—"], [45, "1d3+1 riquezas médias"], [80, "3d6x1.000 T$"], [100, "1 riqueza maior"]], items: [[40, "—"], [65, "1d4+1 poções+%"], [90, "Superior (4 melhorias)"], [100, "Mágico (médio)"]] },
+  "15": { money: [[10, "—"], [45, "1 riqueza média+%"], [80, "2d10x1.000 T$"], [100, "1d4x1.000 TO"]], items: [[35, "—"], [45, "1d6+1 poções"], [85, "Superior (4 melhorias)2D"], [100, "Mágico (médio)"]] },
+  "16": { money: [[10, "—"], [40, "3d6x1.000 T$"], [75, "3d10x100 TO"], [100, "1d3 riquezas maiores"]], items: [[35, "—"], [45, "1d6+1 poções+%"], [80, "Superior (4 melhorias)2D"], [100, "Mágico (médio)"]] },
+  "17": { money: [[5, "—"], [40, "4d6x1.000 T$"], [75, "1d3 riquezas médias+%"], [100, "2d4x1.000 TO"]], items: [[20, "—"], [40, "Mágico (menor)"], [80, "Mágico (médio)"], [100, "Mágico (maior)"]] },
+  "18": { money: [[5, "—"], [40, "4d10x1.000 T$"], [75, "1 riqueza maior"], [100, "1d3+1 riquezas maiores"]], items: [[15, "—"], [40, "Mágico (menor)2D"], [70, "Mágico (médio)"], [100, "Mágico (maior)"]] },
+  "19": { money: [[5, "—"], [40, "4d12x1.000 T$"], [75, "1 riqueza maior+%"], [100, "1d12x1.000 TO"]], items: [[10, "—"], [40, "Mágico (menor)2D"], [60, "Mágico (médio)2D"], [100, "Mágico (maior)"]] },
+  "20": { money: [[5, "—"], [40, "2d4x1.000 TO"], [75, "1d3 riquezas maiores"], [100, "1d3+1 riquezas maiores+%"]], items: [[5, "—"], [40, "Mágico (menor)2D"], [50, "Mágico (médio)2D"], [100, "Mágico (maior)2D"]] },
+};

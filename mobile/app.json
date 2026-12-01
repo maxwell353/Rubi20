@@ -5,7 +5,13 @@
     "version": "0.1.0",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
+    "backgroundColor": "#140D21",
     "icon": "./assets/rubi-da-virtude.png",
+    "splash": {
+      "image": "./assets/rubi-da-virtude.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#140D21"
+    },
     "plugins": [
       [
         "expo-image-picker",
