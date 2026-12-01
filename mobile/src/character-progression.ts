@@ -1,0 +1,315 @@
+import { abilityCatalog } from './abilityCatalog';
+import { referenceAbilityCost } from './abilityCost';
+import { classSpellChoices, learnedClassSpell } from './class-spells';
+import type { ClassSpellSlot } from './class-spells';
+import { classProgression } from './class-details';
+import { classTraining } from './class-training';
+import { classFeatures } from './class-features';
+import { classPowers } from './class-powers';
+import { characterOptions, classVariants } from './character-options';
+import { choiceFromEntry, deityPowerSlots, divineLibrary, encyclopedicKnowledge, encyclopedicTrainingSlots, generalPowers, isTrainingBenefitSlot, nimbKnowledge, nimbTrainingOptions, nimbTrainingSlots, nobleEducation, trainingBenefitSlots, trainingOrBonus, withTrainingSpecialty } from './creation-powers';
+import type { PowerChoice, PowerSlot } from './creation-powers';
+import { powerKey, unmetPowerRequirements } from './power-requirements';
+import type { PowerContext } from './power-requirements';
+import type { Entry } from './sheet';
+import { crimsonPowers, divineSpells, divineSpellsOfCircle, dragonElements, feySpells, lineageOptions, lineageUpgrade, patronGifts, patrons } from './sorcerer-lineages';
+import { attributes, skills } from './skills';
+import type { Attribute, Skill } from './skills';
+
+const parentClasses = Object.fromEntries(Object.entries(classVariants).map(([base, variant]) => [variant, base]));
+const baseClass = (name: string) => parentClasses[name] ?? name;
+const allClasses = characterOptions.characterClass.flatMap(group => group.names)
+  .sort((a, b) => a.localeCompare(b, 'pt-BR'));
+const attributeNames = { For: 'Força', Des: 'Destreza', Con: 'Constituição', Int: 'Inteligência', Sab: 'Sabedoria', Car: 'Carisma' };
+const proficiencyByClass: Record<string, string[]> = {
+  Bárbaro: ['armas marciais', 'escudos'], Bardo: ['armas marciais'], Bucaneiro: ['armas marciais'],
+  Caçador: ['armas marciais', 'escudos'], Cavaleiro: ['armas marciais', 'armaduras pesadas', 'escudos'],
+  Clérigo: ['armaduras pesadas', 'escudos'], Druida: ['escudos'], Guerreiro: ['armas marciais', 'armaduras pesadas', 'escudos'],
+  Nobre: ['armas marciais', 'armaduras pesadas', 'escudos'], Paladino: ['armas marciais', 'armaduras pesadas', 'escudos'],
+  Atleta: [], Burguês: [], Duelista: ['armas marciais'], Ermitão: [], 'Machado de Pedra': ['escudos'],
+  Seteiro: ['armas marciais'], Usurpador: [], Vassalo: ['armas marciais', 'escudos'],
+};
+
+export const initialProficiency = (name: string, race?: string) => new Set([
+  'armas simples', ...(name === 'Machado de Pedra' ? [] : ['armaduras leves']), ...(proficiencyByClass[name] ?? proficiencyByClass[baseClass(name)] ?? []),
+  ...(race === 'Hobgoblin' ? ['armas marciais'] : race === 'Kliren' ? ['armas de fogo'] : []),
+]);
+
+export function compatibleClasses(taken: string[]) {
+  return allClasses.filter(name => taken.every(previous => previous === name || baseClass(previous) !== baseClass(name)));
+}
+
+export function classSummary(first?: string, levels?: string[]) {
+  if (!levels?.length || levels[0] !== first || new Set(levels).size === 1) return first;
+  const counts = new Map<string, number>();
+  for (const name of levels) counts.set(name, (counts.get(name) ?? 0) + 1);
+  return [...counts].map(([name, count]) => `${name} ${count}`).join(' / ');
+}
+
+type ProgressionChoice = PowerChoice & { powerName?: string };
+export type ProgressionSlot = PowerSlot & { chosen?: ProgressionChoice; unavailable: Record<string, string> };
+type ProgressionRow = {
+  level: number;
+  name?: string;
+  classLevel: number;
+  summary?: string;
+  features: Entry[];
+  slots: ProgressionSlot[];
+  complete: boolean;
+};
+
+function getClassPowers(name: string) {
+  const parent = baseClass(name);
+  const books = classPowers[parent];
+  const powers = [...(books?.base ?? []), ...(books?.heroes ?? [])].map(power => {
+    const entry = abilityCatalog.find(item => item.fields.type === 'Classe' && item.fields.group === parent && item.fields.name === power.name);
+    return entry ? choiceFromEntry(entry) : choiceFromEntry({
+      id: `class-power:${parent}:${power.name}`,
+      fields: { name: power.name, description: power.description, requirements: power.prerequisites ?? '',
+        category: 'Poder', type: 'Classe', group: parent, ...referenceAbilityCost(power.description) },
+    });
+  });
+  if (name === 'Ermitão') return powers.filter(power => !/forma selvagem/i.test(`${power.name} ${power.requirements ?? ''}`));
+  if (name === 'Usurpador') return powers.filter(power => power.name !== 'Conhecimento Mágico');
+  if (name === 'Necromante') return [...powers, ...abilityCatalog.filter(entry =>
+    entry.fields.type === 'Classe' && entry.fields.group === name && entry.fields.name === 'Ritual do Lich').map(choiceFromEntry)];
+  if (name === 'Treinador') return powers.filter(power => !['Conquistar pelos Números', 'Treino Intensivo'].includes(power.name));
+  return powers;
+}
+
+const powerLists = Object.fromEntries(allClasses.map(name => [name, getClassPowers(name)]));
+const paths = [
+  ['Bruxo', 'Canaliza magias através de um foco e usa Inteligência como atributo-chave.'],
+  ['Mago', 'Aprende magias por estudo e usa Inteligência como atributo-chave.'],
+  ['Feiticeiro', 'Lança magias através de sua linhagem e usa Carisma como atributo-chave.'],
+];
+const vassalPowerLevels = [2, 4, 6, 7, 9, 12, 14, 16, 18];
+const patamar = (level: number) => level <= 4 ? 1 : level <= 10 ? 2 : level <= 16 ? 3 : 4;
+
+export function expandPower(choice: PowerChoice): ProgressionChoice[] {
+  if (choice.name === 'Aumento de Atributo') return attributes.map(attribute => ({
+    ...choice, id: `${choice.id}:${attribute}`, name: `Aumento de Atributo · ${attributeNames[attribute]}`,
+    attributeIncrease: attribute, attributePowerId: choice.id, powerName: choice.name,
+  }));
+  if (['Treinamento em Perícia', 'Foco em Perícia'].includes(choice.name)) return skills.map(skill => ({
+    ...choice, id: `${choice.id}:${skill}`, name: `${choice.name} · ${skill}`, powerName: choice.name,
+    training: choice.name === 'Treinamento em Perícia' ? skill : undefined,
+    requirements: choice.name === 'Foco em Perícia' ? `treinado em ${skill}` : choice.requirements,
+  }));
+  if (choice.name === 'Proficiência') return ['armaduras pesadas', 'armas marciais', 'armas de fogo', 'escudos'].map(proficiency => ({
+    ...choice, id: `${choice.id}:${proficiency}`, name: `Proficiência · ${proficiency}`, proficiency, powerName: choice.name,
+  }));
+  return [choice];
+}
+
+type ClassChoice = { label: string; options: ProgressionChoice[] };
+const classLevelChoices = (name: string, level: number, summary: string): ClassChoice[] => {
+  if (level === 1 && name === 'Arcanista') return [{ label: 'Caminho do Arcanista', options: paths.map(([path, description]) =>
+    choiceFromEntry({ id: `class-path:${path}`, fields: {
+      name: path, description, category: 'Habilidade de classe', type: 'Classe', group: name, activation: 'Passiva',
+    } })) }];
+  if (name === 'Vassalo' && vassalPowerLevels.includes(level)) {
+    const source = level === 7 ? [...powerLists.Vassalo, ...powerLists.Guerreiro] :
+      level === 9 ? [...powerLists.Guerreiro, ...powerLists.Nobre] : powerLists.Vassalo;
+    return [{ label: level === 9 ? 'Caminho do Soldado ou Governante' : 'Poder do Vassalo',
+      options: [...source, ...(level === 12 ? generalPowers : [])].flatMap(expandPower) }];
+  }
+  if (!/\bpoder de /i.test(summary)) return [];
+  return [{ label: 'Poder de classe ou geral', options: [...powerLists[name], ...generalPowers].flatMap(expandPower) }];
+};
+
+export function applyChoice(context: PowerContext, choice: PowerChoice) {
+  context.known.add(powerKey(choice.name));
+  if (choice.ability) context.known.add(powerKey(choice.ability.fields.name));
+  if (choice.training) {
+    context.trained.add(choice.training);
+    if (choice.specialty) context.specialties.set(choice.training, choice.specialty);
+  }
+  if (choice.proficiency) context.proficiency.add(choice.proficiency);
+  if (choice.name === 'Couraceiro') {
+    context.proficiency.add('armaduras pesadas');
+    context.proficiency.add('escudos');
+  }
+  if (choice.attributeIncrease) context.attributes[choice.attributeIncrease]++;
+  if (choice.fixedAttributeBonus) context.attributes[choice.fixedAttributeBonus.attribute] += choice.fixedAttributeBonus.amount;
+  if (choice.spell) context.known.add(powerKey(choice.spell.fields.name));
+  if (choice.ability?.fields.type === 'Tormenta') context.tormenta++;
+}
+
+function levelFeatures(context: PowerContext, name: string, classLevel: number, summary: string) {
+  context.classLevels[powerKey(name)] = classLevel;
+  context.classLevels[powerKey(baseClass(name))] = classLevel;
+  for (const match of summary.matchAll(/magias \((\d+)[º°] círculo\)/gi)) {
+    context.circle = Math.max(context.circle, Number(match[1]));
+  }
+  const features = classFeatures[name].filter(feature => feature.level === classLevel);
+  if (features.some(feature => feature.name === 'Magias')) context.circle = Math.max(context.circle, 1);
+  return features.map(feature => {
+    context.known.add(powerKey(feature.name));
+    return {
+      id: `progression-feature:${name}:${feature.name}`,
+      fields: { name: feature.name, description: feature.description, category: 'Habilidade de classe', type: 'Classe',
+        group: name, requirements: `${classLevel}º nível de ${name}`, ...referenceAbilityCost(feature.description) },
+    };
+  });
+}
+
+export function addInitialClass(context: PowerContext, name: string) {
+  return levelFeatures(context, name, 1, classProgression[name][0]);
+}
+
+export function buildProgression(start: string, classes: Record<number, string>, level: number, context: PowerContext,
+  selections: Record<string, string>, initialChoices: PowerChoice[] = [], trainingSpecialties: Record<string, string> = {}, creationBonuses: PowerSlot[] = []) {
+  const rows: ProgressionRow[] = [];
+  const chosen: ProgressionChoice[] = [];
+  const pickedNames = new Set(initialChoices.map(choice => powerKey(choice.name)));
+  let divinePowers = initialChoices.filter(choice => choice.ability?.fields.type === 'Concedido').length;
+  const attributePowers = new Set(initialChoices.flatMap(choice =>
+    choice.attributeIncrease ? [`${choice.attributeIncrease}:1`] : []));
+  const names: string[] = [];
+  let priorComplete = true;
+  let lineage: string | undefined;
+  let patron: string | undefined;
+  let arcanePath: string | undefined;
+  let blessedSuperior = false;
+  const superiorCircles = new Set<number>();
+  for (let current = 1; current <= level; current++) {
+    const name = current === 1 ? start : classes[current];
+    if (!priorComplete || !name || !compatibleClasses(names).includes(name)) {
+      rows.push({ level: current, name: priorComplete ? undefined : name, classLevel: 0, features: [], slots: [], complete: false });
+      priorComplete = false;
+      continue;
+    }
+    names.push(name);
+    context.level = current;
+    const classLevel = names.filter(selected => selected === name).length;
+    const summary = classProgression[name][classLevel - 1];
+    const features = levelFeatures(context, name, classLevel, summary);
+    const choices: ClassSpellSlot[] = classLevelChoices(name, classLevel, summary);
+    if (name === 'Vassalo') {
+      if (classLevel === 1) {
+        const existingSmith = (['Ofício', 'Ofício 2'] as const).find(skill => powerKey(context.specialties.get(skill) ?? '') === 'armeiro');
+        const craft = existingSmith ?? (['Ofício', 'Ofício 2'] as const).find(skill => !context.trained.has(skill));
+        choices.unshift({ id: `level-${current}-pajem`, label: 'Jovem Pajem · Perícia',
+          options: [trainingOrBonus('Adestramento', context.trained, 2),
+            ...(craft ? [trainingOrBonus(craft, context.trained, 2, 'Armeiro')] : [])] });
+      }
+      if (classLevel === 2) choices.unshift({ id: `level-${current}-valete`, label: 'Valete · Perícia',
+        options: (['Diplomacia', 'Nobreza'] as const).map(skill => trainingOrBonus(skill, context.trained, 2)) });
+      const fixedTraining = ({ 3: 'Cavalgar', 4: 'Intuição', 5: 'Percepção' } as Record<number, Skill>)[classLevel];
+      if (fixedTraining) {
+        const option = trainingOrBonus(fixedTraining, context.trained, 2);
+        chosen.push(option);
+        applyChoice(context, option);
+      }
+    }
+    if ([5, 11, 17].includes(current) && context.known.has(powerKey(divineLibrary))) {
+      choices.unshift(...trainingBenefitSlots(`level-${current}-biblioteca`, divineLibrary, 1));
+    }
+    const addSuperiorSpells = () => {
+      if (!blessedSuperior) return;
+      const maxCircle = Math.min(context.attributes.Sab, 1 + Math.floor(((context.classLevels.arcanista ?? 1) - 1) / 4), 5);
+      for (let circle = 1; circle <= maxCircle; circle++) {
+        if (superiorCircles.has(circle)) continue;
+        const options = divineSpellsOfCircle(circle).filter(option => !context.known.has(powerKey(option.name)))
+          .map(spell => learnedClassSpell(spell, 'Arcanista'));
+        if (options.length) choices.push({ label: `Magia de ${circle}º círculo · Herança Superior`, options });
+        superiorCircles.add(circle);
+      }
+    };
+    addSuperiorSpells();
+    if (name === 'Arcanista' && classLevel === 2 && lineage === 'Abençoada' && patron) {
+      const gifts = patronGifts(patron);
+      if (gifts.length) choices.push({ label: 'Poder concedido da linhagem · aprovação do mestre', options: gifts });
+    }
+    if (current > 1 && classLevel === 1 && features.some(entry => ['Devoto Fiel', 'Abençoado'].includes(entry.fields.name))) {
+      const divine = deityPowerSlots(context.deity, name);
+      choices.push(...divine.slice(divinePowers));
+    }
+    const slots: ProgressionSlot[] = [];
+    let classSpellSlotsAdded = false;
+    for (let index = 0; index < choices.length || !classSpellSlotsAdded; index++) {
+      if (index === choices.length) {
+        classSpellSlotsAdded = true;
+        const levelChoices = slots.flatMap(slot => slot.chosen ? [slot.chosen] : []);
+        const bonusSchools = Number(levelChoices.some(choice => choice.name === 'Xamã Místico'));
+        const bonusSpells = levelChoices.some(choice => choice.name === 'Conhecimento Mágico') ? 2 : 0;
+        choices.push(...classSpellChoices(name, classLevel, arcanePath, lineage,
+          context.known.has('heranca aprimorada'), blessedSuperior, chosen, bonusSchools, bonusSpells));
+        if (current === 1) choices.push(...creationBonuses);
+        if (index === choices.length) break;
+      }
+      const slot = choices[index];
+      const id = slot.id ?? `level-${current}-${index}`;
+      const requirementContext = name === 'Vassalo' && [7, 9].includes(classLevel) ? {
+        ...context, classLevels: { ...context.classLevels, guerreiro: Math.max(context.classLevels.guerreiro ?? 0, classLevel),
+          nobre: Math.max(context.classLevels.nobre ?? 0, classLevel) },
+      } : context;
+      const candidates = id.includes(':nimb-treino:') ? nimbTrainingOptions(id, context.trained) :
+        typeof slot.options === 'function' ? slot.options() : slot.options;
+      const options = candidates
+        .filter(option => !isTrainingBenefitSlot(id) || !option.training || !context.trained.has(option.training))
+        .map(option => lineageUpgrade(option, name === 'Arcanista' ? lineage : undefined));
+      const unavailable: Record<string, string> = {};
+      for (const option of options) {
+        const repeatable = /(?:pode|podem) escolher (?:este|esse) poder (?:quantas vezes|varias vezes|mais de uma vez)/.test(powerKey(option.description));
+        const attributeKey = `${option.attributeIncrease}:${patamar(current)}`;
+        const unmet = unmetPowerRequirements(option.requirements, option.lineageGift ?
+          { ...requirementContext, deity: patron } : requirementContext);
+        if (option.attributeIncrease && attributePowers.has(attributeKey)) unavailable[option.id] = 'Este atributo já foi aumentado neste patamar.';
+        else if (!option.attributeIncrease && !option.training && !option.skillBonus && !option.spell?.fields.castingClass && !option.school && !repeatable &&
+          (pickedNames.has(powerKey(option.name)) || context.known.has(powerKey(option.name)))) unavailable[option.id] = 'Poder já recebido.';
+        else if (option.training && !option.lineage && context.trained.has(option.training)) unavailable[option.id] = 'Perícia já treinada.';
+        else if (option.proficiency && context.proficiency.has(option.proficiency)) unavailable[option.id] = 'Proficiência já recebida.';
+        else if (unmet.length) unavailable[option.id] = `Pré-requisitos pendentes: ${unmet.join(', ')}`;
+      }
+      const selected = options.find(option => option.id === selections[id] && !unavailable[option.id]);
+      const picked = selected ? withTrainingSpecialty(selected, trainingSpecialties[id]) : undefined;
+      if (picked) {
+        chosen.push(picked);
+        pickedNames.add(powerKey(picked.name));
+        if (picked.attributeIncrease) attributePowers.add(`${picked.attributeIncrease}:${patamar(current)}`);
+        if (picked.ability?.fields.type === 'Concedido' && !picked.lineageGift) divinePowers++;
+        if (['Bruxo', 'Mago', 'Feiticeiro'].includes(picked.name)) arcanePath = picked.name;
+        if (picked.name === 'Feiticeiro') choices.push({ label: 'Linhagem do Feiticeiro', options: lineageOptions });
+        if (picked.lineage) {
+          lineage = picked.lineage;
+          switch (lineage) {
+            case 'Dracônica': choices.push({ label: 'Elemento da linhagem', options: dragonElements }); break;
+            case 'Feérica': choices.push({ label: 'Magia da linhagem feérica', options: feySpells.map(spell => learnedClassSpell(spell, 'Arcanista')) }); break;
+            case 'Rubra': choices.push({ label: 'Poder da Tormenta da linhagem', options: crimsonPowers }); break;
+            case 'Abençoada': choices.push({ label: 'Divindade da linhagem', options: patrons },
+              { label: 'Magia divina da linhagem', options: divineSpells.map(spell => learnedClassSpell(spell, 'Arcanista')) }); break;
+          }
+        }
+        if (picked.patron) patron = picked.patron;
+        if (lineage === 'Rubra' && picked.ability?.fields.type === 'Tormenta' &&
+          (Math.max(0, context.tormenta - (context.known.has('heranca aprimorada') ? 1 : 0) -
+            (context.known.has('heranca superior') ? 1 : 0)) % 2 === 0 || slot.label === 'Poder da Tormenta da linhagem')) {
+          choices.push({ label: 'Atributo reduzido pela Tormenta', options: attributes.map(attribute => ({
+            id: `crimson-loss:${picked.id}:${attribute}`, name: `${attributeNames[attribute]} –1`,
+            description: 'A linhagem rubra pode aplicar a perda de Carisma da Tormenta a outro atributo.',
+            fixedAttributeBonus: { attribute, amount: -1 },
+          })) });
+        }
+        applyChoice(context, picked);
+        if (picked.name === encyclopedicKnowledge) choices.push(...encyclopedicTrainingSlots(id));
+        if (picked.name === nimbKnowledge) choices.push(...nimbTrainingSlots(id, context.trained));
+        if (picked.name === divineLibrary) choices.push(...trainingBenefitSlots(id, divineLibrary, patamar(current)));
+        if (picked.name === nobleEducation) {
+          const nobleSkills = [...classTraining.Nobre.required, ...classTraining.Nobre.options, 'Ofício 2' as const];
+          choices.push(...trainingBenefitSlots(id, nobleEducation, 2, nobleSkills));
+        }
+        if (lineage === 'Rubra' && ['Herança Aprimorada', 'Herança Superior'].includes(picked.name)) context.tormenta++;
+        if (lineage === 'Abençoada' && picked.name === 'Herança Superior') {
+          blessedSuperior = true;
+          addSuperiorSpells();
+        }
+      }
+      slots.push({ ...slot, id, options, chosen: picked, unavailable });
+    }
+    priorComplete = slots.every(slot => !!slot.chosen || (isTrainingBenefitSlot(slot.id) && slot.options.length === 0));
+    rows.push({ level: current, name, classLevel, summary, features, slots, complete: priorComplete });
+  }
+  return { rows, names, chosen, attributes: context.attributes, complete: rows.every(row => row.complete) };
+}

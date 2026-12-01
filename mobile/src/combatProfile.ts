@@ -1,3 +1,4 @@
+import { creationCombat } from './creation-combat';
 import { classVariants } from './character-options';
 import { emptyRaceSelection, racialEffects } from './race-rules';
 import type { RaceSelection } from './race-rules';
@@ -45,8 +46,8 @@ const racialCasting: Partial<Record<string, Attribute>> = {
   'Prática Arcana': 'Int',
 };
 
-export function combatProfile(identity: { characterClass?: string; race?: string; raceSelection?: RaceSelection },
-  profile: SkillProfile, inventory: Entry[], spellSettings: Record<string, string>) {
+export function combatProfile(identity: { characterClass?: string; race?: string; raceSelection?: RaceSelection; classLevels?: string[]; origin?: string },
+  profile: SkillProfile, inventory: Entry[], spellSettings: Record<string, string>, abilities: Entry[] = []) {
   const { characterClass, race, raceSelection } = identity;
   const { level, attributes } = profile;
   const baseClass = Object.entries(classVariants).find(([, variant]) => variant === characterClass)?.[0] ?? characterClass;
@@ -55,6 +56,11 @@ export function combatProfile(identity: { characterClass?: string; race?: string
   const has = (power: string) => powers.includes(power);
   const standardKey = classStats?.[3] ?? powers.map(power => racialCasting[power]).find(Boolean);
   const arcanistKey = baseClass === 'Arcanista' && characterClass !== 'Necromante' && spellSettings.arcanePath === 'Feiticeiro' ? 'Car' : standardKey;
+  if (characterClass && identity.classLevels?.length && identity.classLevels[0] === characterClass && identity.classLevels.length === level) {
+    const automatic = creationCombat(identity.classLevels, profile.attributes, abilities, inventory, identity.origin);
+    return { maxHP: automatic.hp.max, maxMP: automatic.mp.max, defense: automatic.defense,
+      magic: abilities.some(ability => ability.fields.name === 'Feiticeiro') && baseClass === 'Arcanista' ? 'Car' as const : arcanistKey };
+  }
   const manaKey = baseClass === 'Arcanista' ? arcanistKey : classStats?.[4];
   const racialHP = (has('Duro como Pedra') ? level + 2 : 0) + (has('Quase Anão') ? level : 0) +
     (has('Vigor Brutal') ? attributes.For : 0);

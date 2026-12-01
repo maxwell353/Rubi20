@@ -8,6 +8,7 @@ export type SkillProfile = {
   racialModifiers?: Record<Attribute, number>;
   armor: number;
   shield: number;
+  unproficientArmor?: number;
   size: Size;
 };
 export const defaultProfile: SkillProfile = {
@@ -26,7 +27,7 @@ const definitions = {
 export type Skill = keyof typeof definitions;
 export const skills = Object.keys(definitions) as Skill[];
 const requiresTraining = new Set<Skill>([
-  'Adestramento', 'Conhecimento', 'Guerra', 'Jogatina', 'Ladinagem', 'Misticismo', 'Nobreza', 'Ofício', 'Ofício 2', 'Pilotagem', 'Religião',
+  'Adestramento', 'Atuação', 'Conhecimento', 'Guerra', 'Jogatina', 'Ladinagem', 'Misticismo', 'Nobreza', 'Ofício', 'Ofício 2', 'Pilotagem', 'Religião',
 ]);
 const armorSkills = new Set<Skill>(['Acrobacia', 'Furtividade', 'Ladinagem']);
 const stealthBySize: Record<Size, number> = { Minúsculo: 5, Pequeno: 2, Médio: 0, Grande: -2, Enorme: -5, Colossal: -10 };
@@ -41,15 +42,29 @@ export type SkillValue = {
   overrides?: Partial<Record<SkillPart, number>>;
 };
 export const isCraft = (skill: Skill) => skill === 'Ofício' || skill === 'Ofício 2';
+// Especialidades citadas no Livro Básico, Heróis de Arton e Ameaças de Arton.
+export const craftSpecialties = ['Alfaiate', 'Alquimista', 'Armeiro', 'Artesão', 'Barbeiro', 'Carpinteiro',
+  'Coureiro', 'Cozinheiro', 'Engenhoqueiro', 'Escriba', 'Fazendeiro', 'Joalheiro', 'Minerador',
+  'Pedreiro', 'Pescador', 'Serviçal'];
+
+export function skillRestrictions(skill: Skill) {
+  return [
+    requiresTraining.has(skill) && 'Somente treinada',
+    armorSkills.has(skill) && 'Penalidade de armadura',
+    skill === 'Atletismo' && 'Penalidade de armadura ao nadar',
+  ].filter(Boolean).join(' · ');
+}
+
 export const signed = (value: number) => value < 0 ? String(value) : '+' + value;
 
-export function skillTotal(skill: Skill, value: SkillValue | undefined, profile: SkillProfile) {
+export function skillTotal(skill: Skill, value: SkillValue | undefined, profile: SkillProfile, swimming = false) {
   const attribute = value?.attribute ?? definitions[skill];
   const attributeValue = value?.overrides?.attributeValue ?? profile.attributes[attribute];
   const available = !requiresTraining.has(skill) || !!value?.trained;
   const half = value?.overrides?.half ?? Math.floor(profile.level / 2);
   const training = value?.overrides?.training ?? (value?.trained ? (profile.level >= 15 ? 6 : profile.level >= 7 ? 4 : 2) : 0);
-  const armor = armorSkills.has(skill) ? profile.armor + profile.shield : 0;
+  const armor = armorSkills.has(skill) || (skill === 'Atletismo' && swimming)
+    ? profile.armor + profile.shield : attribute === 'For' || attribute === 'Des' ? profile.unproficientArmor ?? 0 : 0;
   const size = skill === 'Furtividade' ? stealthBySize[profile.size] : 0;
   // The old editor stored a total. At the default profile only the training bonus needs to be subtracted.
   const other = value?.overrides?.other ?? value?.other ?? (value?.bonus === undefined ? 0 : Number(value.bonus) - (value.trained ? 2 : 0));
