@@ -1,3 +1,4 @@
+import { suraggelHeritages } from './suraggel-heritages';
 import { attributes } from './skills';
 import type { Attribute, SkillProfile } from './skills';
 import type { Entry } from './sheet';
@@ -13,7 +14,7 @@ type Rule = {
   size?: SkillProfile['size'];
 };
 type RaceRule = Rule & { groups?: { label: string; options: Record<string, Rule>; distinct?: boolean; repeatable?: string }[] };
-export type RaceSelection = { options: Record<string, string>; bonuses: Record<string, Attribute[]> };
+export type RaceSelection = { options: Record<string, string>; bonuses: Record<string, Attribute[]>; randomDuende?: boolean };
 
 const construct: Power = ['Criatura Artificial', 'Construto com visão no escuro e imunidade a cansaço, metabolismo e veneno. Não respira, come ou dorme. Descansa inerte por 8 horas. Cura mundana e alimentação não funcionam. Use Ofício (artesão) no lugar de Cura.'];
 const purpose: Power = ['Propósito de Criação', 'Escolha um poder geral em lugar de uma origem.'];
@@ -24,7 +25,7 @@ const trog: Power[] = [
   ['Sangue Frio', 'Sofre +1 de dano por dado de dano de frio.'],
 ];
 const osteon: Power[] = [
-  ['Memória Póstuma', '+2 em Intimidação e treine uma perícia à escolha. Um osteon de outra raça humanoide pode adquirir uma habilidade e o tamanho dessa raça.'],
+  ['Memória Póstuma', 'Escolha uma perícia treinada, um poder geral ou uma habilidade de outra raça humanoide. Neste último caso, adote também o tamanho da raça escolhida.'],
   ['Natureza Esquelética', 'Morto-vivo com visão no escuro e imunidade a cansaço, metabolismo, trevas e veneno. Não respira, come ou dorme. Cura mágica de luz causa dano.'],
   ['Preço da Não Vida', 'Passe oito horas sob luz das estrelas ou no subterrâneo para recuperar PV e PM.'],
 ];
@@ -54,7 +55,7 @@ const pickPowers = (label: string, count: number, powers: Power[], repeatable?: 
     label: `${label} ${index + 1}`, options, distinct: true, repeatable,
   }));
 };
-const gifts = pickPowers('Presente de Magia e de Caos', 3, [
+export const duendeGiftGroups = pickPowers('Presente de Magia e de Caos', 3, [
   ['Afinidade Elemental', 'Escolha água, fogo ou vegetação para receber benefícios e magias correspondentes. Use Carisma.'],
   ['Encantar Objetos', 'Ação de movimento para aplicar um encanto sem pré-requisitos a um item até o fim da cena ou até usar o poder novamente.', 3],
   ['Enfeitiçar', 'Lança Enfeitiçar e usa aprimoramentos segundo os círculos de um arcanista do mesmo nível.'],
@@ -159,10 +160,14 @@ export const raceRules: Record<string, RaceRule> = {
     ['Espírito da Natureza', 'Espírito com visão na penumbra que fala com animais.'],
     ['Magia das Fadas', 'Escolha duas magias entre Criar Ilusão, Enfeitiçar, Luz e Sono. Use Carisma.'],
   ] },
-  Suraggel: { powers: [['Herança Divina', 'Espírito com visão no escuro.']], groups: [{ label: 'Ascendência', options: {
-    Aggelus: { fixed: { Sab: 2, Car: 1 }, powers: [['Luz Sagrada', '+2 em Diplomacia e Intuição. Pode lançar Luz.']] },
-    Sulfure: { fixed: { Des: 2, Int: 1 }, powers: [['Sombras Profanas', '+2 em Enganação e Furtividade. Pode lançar Escuridão.']] },
-  } }] },
+  Suraggel: { powers: [['Herança Divina', 'Espírito com visão no escuro.']], groups: [
+    { label: 'Ascendência', options: {
+      Aggelus: { fixed: { Sab: 2, Car: 1 } },
+      Sulfure: { fixed: { Des: 2, Int: 1 } },
+    } },
+    { label: 'Herança planar', options: Object.fromEntries(Object.entries(suraggelHeritages).map(([name, heritage]) =>
+      [name, { powers: [[`Herança de ${name}`, heritage.description]] }])) },
+  ] },
   Trog: { fixed: { Con: 2, For: 1, Int: -1 }, powers: [...trog, ['Reptiliano', 'Monstro com visão no escuro e +1 na Defesa.']] },
   'Trog anão': { fixed: { Con: 2, For: 1, Int: -1, Des: -1 }, powers: [...trog, ['Quase Anão', 'Monstro com visão no escuro e +1 PV por nível. Deslocamento 6m sem redução por armadura ou carga.']] },
   Duende: { count: 2, powers: [
@@ -181,7 +186,7 @@ export const raceRules: Record<string, RaceRule> = {
       Minúsculo: { size: 'Minúsculo', fixed: { For: -1 } }, Pequeno: { size: 'Pequeno' },
       Médio: { size: 'Médio' }, Grande: { size: 'Grande', fixed: { Des: -1 } },
     } },
-    ...gifts,
+    ...duendeGiftGroups,
   ] },
   Eiradaan: { fixed: { Sab: 2, Car: 1, For: -1 }, powers: [
     ['Essência Feérica', 'Espírito com visão na penumbra que fala com animais.'],
@@ -329,8 +334,47 @@ export const raceRules: Record<string, RaceRule> = {
 
 export const emptyRaceSelection: RaceSelection = { options: {}, bonuses: {} };
 
+export const randomDuendeAbility = 'Duende Aleatório';
+
+// Heróis de Arton, p. 9. Sortear sem reposição equivale a repetir os dados duplicados.
+export function rollDuende(): RaceSelection {
+  const draw = <T>(values: T[]) => values.splice(Math.floor(Math.random() * values.length), 1)[0];
+  const natures = ['Animal', 'Vegetal', 'Mineral'];
+  const sizes = ['Minúsculo', 'Pequeno', 'Médio', 'Grande'];
+  const bonuses = [...attributes];
+  const presents = Object.keys(duendeGiftGroups[0].options);
+  return {
+    options: { Natureza: draw(natures), Tamanho: draw(sizes),
+      ...Object.fromEntries(duendeGiftGroups.map(group => [group.label, draw(presents)])) },
+    bonuses: { Raça: [draw(bonuses), draw(bonuses)] },
+    randomDuende: true,
+  };
+}
+
 export function racialGroups(race: string | undefined, selection: RaceSelection) {
-  return (race && raceRules[race]?.groups || []).map(group => {
+  const groups = [...(race && raceRules[race]?.groups || [])];
+  if (race === 'Suraggel') {
+    const heritage = groups[1];
+    const original = selection.options.Ascendência === 'Sulfure'
+      ? { 'Sombras Profanas': { powers: [['Sombras Profanas', '+2 em Enganação e Furtividade. Pode lançar Escuridão.']] as Power[] } }
+      : { 'Luz Sagrada': { powers: [['Luz Sagrada', '+2 em Diplomacia e Intuição. Pode lançar Luz.']] as Power[] } };
+    groups[1] = { ...heritage, options: Object.assign({}, original, heritage.options) };
+    const pick = selection.options['Herança planar'];
+    const addOptions = (label: string, options: Record<string, Rule>) => groups.push({ label, options });
+    const forms = pick === 'Arbória' ? ['Ágil', 'Sorrateira', 'Veloz'] : pick === 'Chacina' ? ['Feroz', 'Resistente'] : [];
+    if (forms.length) addOptions('Forma Selvagem', Object.fromEntries(forms.map(form => [form, {
+      powers: [[`Forma Selvagem · ${form}`, `Pode assumir a forma ${form.toLowerCase()} pela herança planar.`]],
+    }])));
+    if (pick === 'Al-Gazara') addOptions('Atributo aleatório',
+      Object.fromEntries(attributes.map(attribute => [attribute, { fixed: { [attribute]: 1 } }])));
+    if (pick === 'Magika') addOptions('Atributo-chave', { Inteligência: {}, Carisma: {} });
+    if (pick === 'Nivenciuén') addOptions('Habilidade élfica', {
+      'Graça de Glórienn': { powers: [['Graça de Glórienn', 'Deslocamento 12m.']] },
+      'Sangue Mágico': { powers: [['Sangue Mágico', '+1 PM por nível.']] },
+    });
+    if (pick === 'Werra') addOptions('Proficiência de Werra', { 'Armas marciais': {}, 'Duas armas exóticas': {} });
+  }
+  return groups.map(group => {
     const forbiddenSources = group.label !== 'Fonte de energia' || race !== 'Golem' ? [] :
       selection.options.Chassi === 'Carne' ? ['Água', 'Fogo', 'Vapor'] :
       selection.options.Chassi === 'Gelo Eterno' ? ['Fogo', 'Vapor'] : [];
@@ -350,7 +394,9 @@ export function racialEffects(race: string | undefined, selection: RaceSelection
   const groups = racialGroups(race, selection);
   const rules: [string, Rule][] = rule ? [['Raça', rule]] : [];
   for (const group of groups) {
-    const option = group.options[selection.options[group.label]];
+    const original = race === 'Suraggel' && group.label === 'Herança planar' && selection.options.Ascendência
+      ? (selection.options.Ascendência === 'Sulfure' ? 'Sombras Profanas' : 'Luz Sagrada') : '';
+    const option = group.options[selection.options[group.label] ?? original];
     if (option) rules.push([group.label, option]);
   }
 
@@ -375,6 +421,11 @@ export function racialEffects(race: string | undefined, selection: RaceSelection
     id: `racial:${race}:${label}:${selection.options[label] ?? ''}:${name}`,
     fields: { name, description, category: 'Habilidade de raça', activation: mana ? 'Ativa' : 'Passiva', mana: mana ? String(mana) : '' },
   })));
+  if (race === 'Duende' && selection.randomDuende) powers.push({
+    id: 'racial:Duende:aleatorio',
+    fields: { name: randomDuendeAbility, description: 'Você recebe +2 PM por ter criado seu duende aleatoriamente.',
+      category: 'Habilidade de raça', activation: 'Passiva', source: 'Heróis de Arton · p. 9' },
+  });
   return {
     modifiers, powers, choices, size: rules.reduce<Rule['size']>((size, [, current]) => current.size ?? size, undefined),
     complete: rules.length === groups.length + Number(!!rule) && choices.every(({ count, selected }) => selected.length === count),
