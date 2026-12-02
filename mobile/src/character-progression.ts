@@ -164,7 +164,8 @@ export function addInitialClass(context: PowerContext, name: string) {
 }
 
 export function buildProgression(start: string, classes: Record<number, string>, level: number, context: PowerContext,
-  selections: Record<string, string>, initialChoices: PowerChoice[] = [], trainingSpecialties: Record<string, string> = {}, creationBonuses: PowerSlot[] = []) {
+  selections: Record<string, string>, initialChoices: PowerChoice[] = [], trainingSpecialties: Record<string, string> = {},
+  creationBonuses: PowerSlot[] = [], resume?: { names: string[]; abilities: Entry[]; spells: Entry[]; patron?: string; path?: string }) {
   const rows: ProgressionRow[] = [];
   const chosen: ProgressionChoice[] = [];
   const pickedNames = new Set(initialChoices.map(choice => powerKey(choice.name)));
@@ -172,7 +173,7 @@ export function buildProgression(start: string, classes: Record<number, string>,
   let divinePowers = initialChoices.filter(choice => choice.ability?.fields.type === 'Concedido').length;
   const attributePowers = new Set(initialChoices.flatMap(choice =>
     choice.attributeIncrease ? [`${choice.attributeIncrease}:1`] : []));
-  const names: string[] = [];
+  const names = [...(resume?.names ?? [])];
   let priorComplete = true;
   let lineage: string | undefined;
   let patron: string | undefined;
@@ -180,7 +181,40 @@ export function buildProgression(start: string, classes: Record<number, string>,
   let arcanePath: string | undefined;
   let blessedSuperior = false;
   const superiorCircles = new Set<number>();
-  for (let current = 1; current <= level; current++) {
+  if (resume) {
+    const previous = resume.abilities;
+    const pathEntry = previous.find(entry => ['Bruxo', 'Mago', 'Feiticeiro'].includes(entry.fields.name));
+    arcanePath = pathEntry?.fields.name ?? resume.path;
+    lineage = lineageOptions.find(option => previous.some(entry => entry.fields.name === option.name))?.lineage;
+    patron = resume.patron;
+    clericalChannel = clericalChannels(context.deity).find(channel =>
+      previous.some(entry => powerKey(entry.fields.name) === powerKey('Energia ' + channel)));
+    divinePowers += previous.filter(entry => entry.fields.type === 'Concedido' && !entry.id.includes('sorcerer')).length;
+    blessedSuperior = lineage === 'Abençoada' && context.known.has('heranca superior');
+    const counts = new Map<string, number>();
+    for (const name of names) {
+      const count = (counts.get(name) ?? 0) + 1;
+      counts.set(name, count);
+      levelFeatures(context, name, count, classProgression[name][count - 1]);
+    }
+    for (const entry of previous) {
+      const increase = attributes.find(attribute =>
+        powerKey(entry.fields.name) === powerKey('Aumento de Atributo · ' + attributeNames[attribute]));
+      if (increase) attributePowers.add(`${increase}:${patamar(Number(entry.fields.acquiredLevel) || 1)}`);
+      if (entry.fields.name.startsWith('Escola de magia · ')) chosen.push({
+        ...choiceFromEntry(entry), school: entry.fields.name.slice('Escola de magia · '.length), schoolClass: entry.fields.group,
+      });
+    }
+    for (const spell of resume.spells) {
+      learnedSpells.add(powerKey(spell.fields.name));
+      chosen.push({ ...choiceFromEntry(spell), ability: undefined, spell });
+      if (blessedSuperior && spell.fields.castingClass === 'Arcanista' && spell.fields.category === 'Divina') {
+        superiorCircles.add(Number.parseInt(spell.fields.circle, 10));
+      }
+    }
+  }
+  const previousChoices = chosen.length;
+  for (let current = names.length + 1; current <= level; current++) {
     const name = current === 1 ? start : classes[current];
     if (!priorComplete || !name || !compatibleClasses(names).includes(name) ||
       (context.deity && needsDevotion(name) && !deityEligible(context.deity, {
@@ -386,5 +420,5 @@ export function buildProgression(start: string, classes: Record<number, string>,
     priorComplete = slots.every(slot => !!slot.chosen || ((isTrainingBenefitSlot(slot.id) || slot.id.includes(':teologia:')) && slot.options.length === 0));
     rows.push({ level: current, name, classLevel, summary, features, slots, complete: priorComplete });
   }
-  return { rows, names, chosen, deity: context.deity, attributes: context.attributes, complete: rows.every(row => row.complete) };
+  return { rows, names, chosen: chosen.slice(previousChoices), deity: context.deity, attributes: context.attributes, complete: rows.every(row => row.complete) };
 }

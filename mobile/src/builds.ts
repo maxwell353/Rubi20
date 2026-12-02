@@ -1,14 +1,22 @@
 import { characterOptions } from './character-options';
-import { emptyRaceSelection, racialEffects, racialGroups } from './race-rules';
-import { attributes, defaultProfile, skills } from './skills';
-import type { SkillProfile } from './skills';
+import type { RaceSelection } from './race-rules';
+import { attributes, defaultProfile, sizes, skills } from './skills';
+import type { Skill, SkillProfile, SkillValue } from './skills';
 import type { Entry } from './sheet';
+import type { Combat } from './combatProfile';
 
 export type BuildStep = { abilities: string; spells: string; equipment: string; notes: string };
+export type BuildSetup = {
+  profile: SkillProfile; baseScores?: SkillProfile['attributes']; raceSelection?: RaceSelection; classLevels: string[];
+  blessedPatron?: string; duyshidakk?: boolean;
+  abilities: Entry[]; skills: Partial<Record<Skill, SkillValue>>;
+  items: Entry[]; spells: Entry[]; wealth: number; combat: Combat; spellAttribute?: string;
+};
 export type Build = {
   name: string; author: string; description: string; race: string; characterClass: string;
   origin: string; deity: string; scores: SkillProfile['attributes']; trained: string[];
   steps: Partial<Record<number, BuildStep>>;
+  setup?: BuildSetup;
 };
 
 export const emptyStep: BuildStep = { abilities: '', spells: '', equipment: '', notes: '' };
@@ -49,38 +57,61 @@ export function parseBuild(value: unknown): Build | undefined {
     if (!/^(?:[1-9]|1\d|20)$/.test(level) || !step || typeof step !== 'object' ||
       !Object.keys(emptyStep).every(key => text(step[key as keyof BuildStep], 2000))) return;
   }
+  if (build.setup !== undefined && !validBuildSetup(build.setup)) return;
+  if (build.setup && build.setup.classLevels[0] !== build.characterClass) return;
   return build as Build;
 }
 
-export function startingBuild(build: Build) {
-  const selection = { options: { ...emptyRaceSelection.options }, bonuses: { ...emptyRaceSelection.bonuses } };
-  for (const { label } of racialGroups(build.race, selection)) {
-    const group = racialGroups(build.race, selection).find(item => item.label === label);
-    const option = Object.keys(group?.options ?? {})[0];
-    if (option) selection.options[label] = option;
+function validBuildSetup(value: unknown): value is BuildSetup {
+  const record = (item: unknown): item is Record<string, unknown> => !!item && typeof item === 'object' && !Array.isArray(item);
+  const number = (item: unknown): item is number => Number.isSafeInteger(item);
+  const scores = (item: unknown) => record(item) && attributes.every(key => number(item[key]));
+  const knownClasses = characterOptions.characterClass.flatMap(group => group.names);
+  if (!record(value)) return false;
+  const { profile, raceSelection, classLevels, combat } = value;
+  if (!record(profile) || !number(profile.level) || profile.level < 1 || profile.level > 20 ||
+    !scores(profile.attributes) || (profile.racialModifiers !== undefined && !scores(profile.racialModifiers)) ||
+    (value.baseScores !== undefined && !scores(value.baseScores)) ||
+    !number(profile.armor) || !number(profile.shield) || !sizes.some(size => size === profile.size) ||
+    !Array.isArray(classLevels) || classLevels.length !== profile.level || !classLevels.every(name => knownClasses.includes(name))) return false;
+  if (raceSelection !== undefined && (!record(raceSelection) || !record(raceSelection.options) ||
+    !Object.values(raceSelection.options).every(option => typeof option === 'string') ||
+    !record(raceSelection.bonuses) || !Object.values(raceSelection.bonuses).every(bonus => Array.isArray(bonus) &&
+      bonus.every(key => attributes.includes(key))) ||
+    (raceSelection.randomDuende !== undefined && typeof raceSelection.randomDuende !== 'boolean'))) return false;
+  const resource = (item: unknown) => record(item) && number(item.max) && number(item.current) && item.max >= item.current;
+  if (!record(combat) || !resource(combat.hp) || !resource(combat.mp) || !number(combat.defense) || typeof combat.speed !== 'string' ||
+    typeof value.wealth !== 'number' || !Number.isFinite(value.wealth) || value.wealth < 0 ||
+    ![value.blessedPatron, value.spellAttribute].every(item => item === undefined || typeof item === 'string') ||
+    (value.duyshidakk !== undefined && typeof value.duyshidakk !== 'boolean')) return false;
+  if (![value.abilities, value.items, value.spells].every(entries => Array.isArray(entries) && entries.length <= 500 &&
+    entries.every(entry => record(entry) && typeof entry.id === 'string' && record(entry.fields) && typeof entry.fields.name === 'string' &&
+      Object.values(entry.fields).every(field => typeof field === 'string')))) return false;
+  return record(value.skills) && Object.entries(value.skills).every(([key, skill]) => skills.some(name => name === key) &&
+    record(skill) && typeof skill.trained === 'boolean' && (skill.other === undefined || number(skill.other)) &&
+    (skill.attribute === undefined || attributes.some(attribute => attribute === skill.attribute)) &&
+    (skill.specialty === undefined || typeof skill.specialty === 'string'));
+}
+
+export function setupBuild(build: Build, setup: BuildSetup): Build {
+  const steps: Build['steps'] = {};
+  function add(kind: 'abilities' | 'spells' | 'equipment', entries: Entry[]) {
+    for (const entry of entries) {
+      const level = Number(entry.fields.acquiredLevel) || 1;
+      const step = steps[level] ?? { ...emptyStep };
+      const name = entry.fields.name;
+      if (name && !step[kind].split('\n').includes(name)) step[kind] = [step[kind], name].filter(Boolean).join('\n').slice(0, 2000);
+      steps[level] = step;
+    }
   }
-  for (const choice of racialEffects(build.race, selection).choices) {
-    selection.bonuses[choice.label] = [...choice.eligible].sort((a, b) => build.scores[b] - build.scores[a]).slice(0, choice.count);
-  }
-  const effect = racialEffects(build.race, selection);
-  const profile: SkillProfile = {
-    ...defaultProfile, size: effect.size ?? defaultProfile.size, racialModifiers: effect.modifiers,
-    attributes: Object.fromEntries(attributes.map(key => [key, build.scores[key] + effect.modifiers[key]])) as SkillProfile['attributes'],
-  };
-  return { selection, profile, powers: effect.powers };
+  add('abilities', setup.abilities);
+  add('spells', setup.spells);
+  add('equipment', setup.items);
+  return { ...build, setup, steps, trained: skills.filter(skill => setup.skills[skill]?.trained),
+    scores: setup.baseScores ?? Object.fromEntries(attributes.map(key =>
+      [key, setup.profile.attributes[key] - (setup.profile.racialModifiers?.[key] ?? 0)])) as Build['scores'] };
 }
 
 export function buildSuggestions(build: Build, current: number, target: number) {
   return Object.entries(build.steps).filter(([level, step]) => step && Number(level) > current && Number(level) <= target);
-}
-
-export function buildStartingEntries(build: Build, catalog: Entry[], suggestions?: string): Entry[] {
-  const key = (text: string) => text.trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-  const names = new Set((suggestions ?? '').split('\n').map(key).filter(Boolean));
-  return [...names].flatMap(name => {
-    const matches = catalog.filter(item => key(item.fields.name) === name);
-    const match = matches.find(item => item.fields.group === build.characterClass) ??
-      matches.find(item => item.fields.group === build.race) ?? (matches.length === 1 ? matches[0] : undefined);
-    return match ? [{ id: match.id, fields: { ...match.fields, catalogId: match.id } }] : [];
-  });
 }

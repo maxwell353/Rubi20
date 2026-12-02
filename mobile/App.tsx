@@ -48,7 +48,7 @@ import { referenceAbilityCost } from './src/abilityCost';
 import { complications, complicationSkillModifiers, groupRoles, optionalRuleEntry } from './src/creation-optional-rules';
 import { creationCombat } from './src/creation-combat';
 import { equipmentById, equipmentPrice, equipmentSkillPenalties, equippedStartingItems, requiresEquipmentAdaptation, startingEquipmentCatalog, startingEquipmentCategories, startingKit, startingWealth } from './src/starting-equipment';
-import { buildStartingEntries, buildSuggestions, emptyBuild, emptyStep, parseBuild, sampleBuild, startingBuild } from './src/builds';
+import { buildSuggestions, emptyBuild, emptyStep, parseBuild, sampleBuild, setupBuild } from './src/builds';
 import type { Build, BuildStep } from './src/builds';
 import { bestiary, bestiaryRole } from './src/bestiary';
 import type { Creature, ThreatAttack, ThreatCondition, ThreatPower, ThreatRoll } from './src/bestiary';
@@ -88,7 +88,8 @@ type Page = 'home' | Section;
 type Icon = keyof typeof Ionicons.glyphMap;
 type Identity = { name: string; race?: string; raceSelection?: RaceSelection; characterClass?: string; classLevels?: string[]; origin?: string; deity?: string; duyshidakk?: boolean; blessedPatron?: string; photo?: string };
 type Character = Identity & { id: string; sheet: Sheet; build?: Build };
-type StartingGear = { items: Entry[]; wealth: number; combat: Combat; spells: Entry[]; spellAttribute?: string };
+type StartingGear = { items: Entry[]; wealth: number; combat: Combat; spells: Entry[]; spellAttribute?: string;
+  baseScores: SkillProfile['attributes']; };
 const identityFields = [
   { key: 'name', label: 'Nome' }, { key: 'race', label: 'Raça' }, { key: 'characterClass', label: 'Classe' },
   { key: 'origin', label: 'Origem' }, { key: 'deity', label: 'Divindade (opcional)' },
@@ -1389,13 +1390,36 @@ function BuildStepDetails({ step }: { step: BuildStep }) {
   </View> : null)}</>;
 }
 
-function Builds({ useBuild, ready }: { useBuild: (build: Build) => void; ready: boolean }) {
+function BuildGuidance({ build, current, target }: { build: Build; current: number; target: number }) {
+  const suggestions = buildSuggestions(build, current, target);
+  const [expanded, setExpanded] = useState(current > 0);
+  return <View style={s.card}>
+    <Pressable accessibilityRole="button" accessibilityState={{ expanded }} style={s.inline}
+      onPress={() => setExpanded(previous => !previous)}>
+      <Text style={[s.cardTitle, s.grow]}>Sugestões de {build.name}</Text>
+      <Ionicons name={expanded ? 'chevron-up' : 'chevron-down'} size={18} color={colors.accent} />
+    </Pressable>
+    {expanded && <>
+    <Text style={s.caption}>Escolha livremente quais sugestões seguir.</Text>
+    {current === 0 && !!build.trained.length &&
+      <Text style={s.caption}>Perícias sugeridas · {build.trained.join(', ')}</Text>}
+    {suggestions.map(([number, step]) => step && <View key={number}>
+      <Text style={s.gold}>Nível {number}</Text><BuildStepDetails step={step} />
+    </View>)}
+    {!build.steps[target] && <Text style={s.caption}>Sem sugestões registradas para o nível {target}.</Text>}
+    </>}
+  </View>;
+}
+
+function Builds({ useBuild, ready }: { useBuild: (build: Build, level: number) => void; ready: boolean }) {
   const key = 'rubi20.builds.v1';
   const [saved, setSaved] = useState<Build[]>();
   const [error, setError] = useState('');
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<{ build: Build; index?: number }>();
   const [draft, setDraft] = useState<{ build: Build; index?: number }>();
+  const [creating, setCreating] = useState(false);
+  const [startLevel, setStartLevel] = useState<number>();
   const [scoreText, setScoreText] = useState<Partial<Record<Attribute, string>>>({});
   const [importText, setImportText] = useState<string>();
   const [level, setLevel] = useState(1);
@@ -1455,7 +1479,7 @@ function Builds({ useBuild, ready }: { useBuild: (build: Build) => void; ready: 
     <View style={s.wrap}>
       <Chip label="Explorar" active={filter === 'all'} onPress={() => setFilter('all')} />
       <Chip label="Builds favoritas" active={filter === 'favorites'} onPress={() => setFilter('favorites')} />
-      <Chip label="Criar build" onPress={() => { setError(''); setLevel(1); setScoreText({}); setDraft({ build: emptyBuild }); }} />
+      <Chip label="Criar build" onPress={() => { setError(''); setLevel(1); setCreating(true); }} />
       <Chip label="Importar build" onPress={() => { setError(''); setImportText(''); }} />
     </View>
     <Field label="Buscar por nome, autor, raça ou classe" value={query} onChange={setQuery} />
@@ -1472,7 +1496,7 @@ function Builds({ useBuild, ready }: { useBuild: (build: Build) => void; ready: 
       {favoriteButton(item.build, item.index)}
     </View>)}
     {!list.length && <Text style={s.empty}>{filter === 'favorites' && !query.trim() ? 'Toque na estrela de uma build em Explorar para favoritar.' : 'Nenhuma build encontrada.'}</Text>}
-    {selected && !draft && importText === undefined && <Overlay title={selected.build.name} close={() => setSelected(undefined)}>
+    {selected && !draft && importText === undefined && startLevel === undefined && <Overlay title={selected.build.name} close={() => setSelected(undefined)}>
       <View style={s.card}>
         <View style={s.inline}>
           <Text style={[s.gold, s.grow]}>{selected.build.author} · {selected.build.race} · {selected.build.characterClass}</Text>
@@ -1483,7 +1507,8 @@ function Builds({ useBuild, ready }: { useBuild: (build: Build) => void; ready: 
         <Text style={s.label}>Atributos iniciais antes dos bônus raciais</Text>
         <Text style={s.caption}>{attributes.map(key => `${key} ${selected.build.scores[key]}`).join(' · ')}</Text>
         {!!selected.build.trained.length && <Text style={s.caption}>Perícias treinadas · {selected.build.trained.join(', ')}</Text>}
-        <Pressable accessibilityRole="button" disabled={!ready} style={[s.primary, !ready && s.disabled]} onPress={() => useBuild(selected.build)}>
+        <Pressable accessibilityRole="button" disabled={!ready} style={[s.primary, !ready && s.disabled]}
+          onPress={() => setStartLevel(selected.build.setup?.profile.level ?? 1)}>
           <Text style={s.primaryText}>Usar build</Text>
         </Pressable>
         <View style={s.wrap}>
@@ -1507,10 +1532,37 @@ function Builds({ useBuild, ready }: { useBuild: (build: Build) => void; ready: 
         {expanded === Number(number) && <BuildStepDetails step={step} />}
       </View>)}
     </Overlay>}
-    {edit && draft && <Overlay title={draft.index === undefined ? 'Criar build' : 'Editar build'} close={() => setDraft(undefined)}>
-      {(['name', 'author', 'description', 'race', 'characterClass', 'origin', 'deity'] as const).map((field, index) =>
+    {selected && startLevel !== undefined && <Overlay title="Escolher nível inicial" close={() => setStartLevel(undefined)}>
+      <Text style={s.label}>{selected.build.name}</Text>
+      <View style={s.wrap}>{Array.from({ length: 20 }, (_, index) => index + 1).map(level =>
+        <Chip key={level} label={String(level)} active={level === startLevel} onPress={() => setStartLevel(level)} />)}
+      </View>
+      <Text style={s.caption}>A build preenche sugestões no assistente. Você pode ajustar suas escolhas antes de criar o personagem.</Text>
+      <Pressable accessibilityRole="button" style={s.primary} onPress={() => {
+        const build = selected.build;
+        setStartLevel(undefined);
+        setSelected(undefined);
+        useBuild(build, startLevel);
+      }}><Text style={s.primaryText}>Continuar no nível {startLevel}</Text></Pressable>
+    </Overlay>}
+    {creating && <CharacterEditor forBuild close={() => setCreating(false)} save={(identity, profile, powers, training, gear) => {
+      if (!gear || !identity.classLevels) return;
+      setDraft({ build: setupBuild({
+        ...emptyBuild, name: identity.name, race: identity.race ?? '', characterClass: identity.characterClass ?? '',
+        origin: identity.origin ?? '', deity: identity.deity ?? '',
+      }, {
+        profile, baseScores: gear.baseScores, raceSelection: identity.raceSelection, classLevels: identity.classLevels, blessedPatron: identity.blessedPatron,
+        duyshidakk: identity.duyshidakk, abilities: powers ?? [], skills: training ?? {},
+        items: gear.items, spells: gear.spells, wealth: gear.wealth, combat: gear.combat, spellAttribute: gear.spellAttribute,
+      }) });
+      setCreating(false);
+    }} />}
+    {edit && draft && <Overlay title={draft.index === undefined ? 'Finalizar build' : 'Editar build'} close={() => setDraft(undefined)}>
+      {(edit.setup ? ['name', 'author', 'description'] as const :
+        ['name', 'author', 'description', 'race', 'characterClass', 'origin', 'deity'] as const).map((field, index) =>
         <Field key={field} label={['Nome da build', 'Autoria', 'Descrição', 'Raça', 'Classe', 'Origem', 'Divindade'][index]}
           value={edit[field]} multiline={field === 'description'} onChange={value => update({ [field]: value })} />)}
+      {!edit.setup && <>
       <Text style={s.label}>Atributos antes dos bônus raciais</Text>
       <View style={s.grid}>{attributes.map(attribute => <View style={s.profileField} key={attribute}>
         <Field label={attributeNames[attribute]} value={scoreText[attribute] ?? String(edit.scores[attribute])}
@@ -1522,6 +1574,7 @@ function Builds({ useBuild, ready }: { useBuild: (build: Build) => void; ready: 
       <Text style={s.label}>Perícias iniciais treinadas</Text>
       <View style={s.wrap}>{skills.map(skill => <Chip key={skill} label={skill} active={edit.trained.includes(skill)}
         onPress={() => update({ trained: edit.trained.includes(skill) ? edit.trained.filter(item => item !== skill) : [...edit.trained, skill] })} />)}</View>
+      </>}
       <Text style={s.cardTitle}>Progressão por nível</Text>
       <View style={s.wrap}>{Array.from({ length: 20 }, (_, index) => index + 1).map(value =>
         <Chip key={value} label={String(value)} active={value === level} onPress={() => setLevel(value)} />)}</View>
@@ -1533,7 +1586,9 @@ function Builds({ useBuild, ready }: { useBuild: (build: Build) => void; ready: 
             if (!Object.values(step).some(item => item.trim())) delete steps[level];
             update({ steps });
           }} />)}
-      <Text style={s.caption}>No nível 1, use um nome exato do catálogo por linha para preencher a ficha automaticamente.</Text>
+      <Text style={s.caption}>{edit.setup ?
+        'As escolhas do assistente definem a ficha inicial. Use estes campos para editar as sugestões e acrescentar notas por nível.' :
+        'No nível 1, use um nome exato do catálogo por linha para preencher a ficha automaticamente.'}</Text>
       {!!error && <Text style={s.error}>{error}</Text>}
       <Pressable accessibilityRole="button" style={s.primary} onPress={() => {
         const race = characterOptions.race.flatMap(group => group.names).find(name => simplify(name) === simplify(edit.race.trim()));
@@ -1546,7 +1601,7 @@ function Builds({ useBuild, ready }: { useBuild: (build: Build) => void; ready: 
       {!!error && <Text style={s.error}>{error}</Text>}
       <Pressable accessibilityRole="button" style={s.primary} onPress={() => {
         try {
-          if (importText.length > 200000) throw new Error('Build muito grande');
+          if (importText.length > 1000000) throw new Error('Build muito grande');
           const content = JSON.parse(importText.trim());
           const build = content?.format === 'rubi20-build-v1' ? parseBuild(content.build) : undefined;
           if (!build) throw new Error('Build inválida');
@@ -1562,23 +1617,34 @@ function revalidateDeity(identity: Identity): Identity {
     deityEligible(identity.deity!, { ...identity, characterClass })) ? { ...identity, deity: undefined } : identity;
 }
 
-function CharacterEditor({ character, save, close, advance = false }: {
+function CharacterEditor({ character, save, close, advance = false, forBuild = false, preset, startAdvance }: {
   character?: Character;
-  save: (identity: Identity, profile: SkillProfile, powers?: Entry[], training?: Sheet['skills'], gear?: StartingGear) => void;
+  save: (identity: Identity, profile: SkillProfile, powers?: Entry[], training?: Sheet['skills'], gear?: StartingGear, levelSpells?: Entry[]) => void;
   close: () => void;
   advance?: boolean;
+  forBuild?: boolean;
+  preset?: { build: Build; level: number };
+  startAdvance?: () => void;
 }) {
   const profile = character?.sheet.skillProfile ?? defaultProfile;
-  const [identity, setIdentity] = useState<Identity>({
+  const suggestedScores = preset?.build.setup?.baseScores ??
+    (preset && (preset.build.setup?.profile.level ?? 1) === 1 ? preset.build.scores : undefined);
+  const [identity, setIdentity] = useState<Identity>(() => preset ? revalidateDeity({
+    name: preset.build.name, race: preset.build.race, raceSelection: preset.build.setup?.raceSelection ?? emptyRaceSelection,
+    characterClass: preset.build.characterClass, origin: preset.build.origin || undefined, deity: preset.build.deity || undefined,
+    blessedPatron: preset.build.setup?.blessedPatron, duyshidakk: preset.build.setup?.duyshidakk ?? (preset.build.deity === 'Thwor' || undefined),
+  }) : ({
     name: character?.name ?? '', classLevels: character?.classLevels, race: character?.race, raceSelection: character?.raceSelection, characterClass: character?.characterClass,
     origin: character?.origin, deity: character?.deity, blessedPatron: character?.blessedPatron, duyshidakk: character?.duyshidakk ?? (character?.deity === 'Thwor' || undefined),
-  });
+  }));
   const minimumLevel = advance ? Math.min(20, profile.level + 1) : 1;
-  const [level, setLevel] = useState(() => Number.isInteger(profile.level) ? Math.min(20, Math.max(minimumLevel, profile.level)) : minimumLevel);
-  const [step, setStep] = useState<'identity' | 'attributes' | 'skills' | 'powers' | 'equipment' | 'review'>('identity');
-  const [method, setMethod] = useState<'points' | 'roll' | 'free'>(character ? 'free' : 'points');
+  const [level, setLevel] = useState(() => preset?.level ??
+    (Number.isInteger(profile.level) ? Math.min(20, Math.max(minimumLevel, profile.level)) : minimumLevel));
+  const [step, setStep] = useState<'identity' | 'attributes' | 'skills' | 'powers' | 'equipment' | 'review'>(advance ? 'powers' : 'identity');
+  const [method, setMethod] = useState<'points' | 'roll' | 'free'>(character || suggestedScores ? 'free' : 'points');
   const [freeScores, setFreeScores] = useState(() => Object.fromEntries(attributes.map(key =>
-    [key, character ? String(profile.attributes[key] - (profile.racialModifiers?.[key] ?? 0)) : ''])));
+    [key, character ? String(profile.attributes[key] - (profile.racialModifiers?.[key] ?? 0)) :
+      suggestedScores ? String(suggestedScores[key]) : ''])));
   const [pointScores, setPointScores] = useState(defaultProfile.attributes);
   const [rolls, setRolls] = useState<ReturnType<typeof rollAttributes>>([]);
   const [assignments, setAssignments] = useState<Partial<Record<Attribute, number>>>({});
@@ -1599,7 +1665,8 @@ function CharacterEditor({ character, save, close, advance = false }: {
   const [groupRoleName, setGroupRoleName] = useState<string>();
   const [treasurerSkill, setTreasurerSkill] = useState<Skill>();
   const [optionalRulePicker, setOptionalRulePicker] = useState<'Complicação' | 'Papel de grupo'>();
-  const [levelClasses, setLevelClasses] = useState<Record<number, string>>({});
+  const [levelClasses, setLevelClasses] = useState<Record<number, string>>(() =>
+    Object.fromEntries((preset?.build.setup?.classLevels ?? []).slice(1, preset?.level).map((name, index) => [index + 2, name])));
   const [classAtLevel, setClassAtLevel] = useState<number>();
   const [kitSelections, setKitSelections] = useState<Record<string, string>>({});
   const [purchases, setPurchases] = useState<string[]>([]);
@@ -1688,6 +1755,8 @@ function CharacterEditor({ character, save, close, advance = false }: {
     trainedByIntelligence.length === intelligenceCount && specialtiesComplete;
 
   const showProgression = !character && ['powers', 'equipment', 'review'].includes(step);
+  const previousPowers = advance ? character?.sheet.lists.abilities ?? [] : [];
+  const previousSpells = advance ? character?.sheet.lists.spells ?? [] : [];
   const racialSlots = showProgression
     ? racialPowerSlots(identity.race, identity.raceSelection ?? emptyRaceSelection, identity.origin)
       .map(slot => ({ ...slot, options: slot.options.flatMap(expandPower) })) : [];
@@ -1709,6 +1778,23 @@ function CharacterEditor({ character, save, close, advance = false }: {
   const martialHeritage = identity.race === 'Suraggel' && identity.raceSelection?.options['Herança planar'] === 'Werra' &&
     identity.raceSelection.options['Proficiência de Werra'] === 'Armas marciais';
   if (martialHeritage) context.proficiency.add('armas marciais');
+  const previousClasses = advance && character?.characterClass ? Array.from({ length: profile.level }, (_, index) =>
+    character.classLevels?.[index] || character.characterClass!) : [];
+  if (advance && character) {
+    for (const key of skills) {
+      const value = character.sheet.skills[key];
+      if (value?.trained) context.trained.add(key);
+      if (value?.specialty) context.specialties.set(key, value.specialty);
+    }
+    for (const name of previousClasses) for (const proficiency of initialProficiency(name, identity.race)) context.proficiency.add(proficiency);
+    for (const power of previousPowers) {
+      const name = powerKey(power.fields.name);
+      context.known.add(name);
+      if (name.startsWith('proficiencia · ')) context.proficiency.add(name.slice('proficiencia · '.length));
+      if (name === 'couraceiro') { context.proficiency.add('armaduras pesadas'); context.proficiency.add('escudos'); }
+      if (power.fields.type === 'Tormenta') context.tormenta++;
+    }
+  }
   if (showProgression && identity.characterClass) addInitialClass(context, identity.characterClass);
   for (const benefit of origin.automatic) applyChoice(context, benefit);
   const availableOptions = (slot: PowerSlot) => slot.options.filter(option =>
@@ -1758,9 +1844,11 @@ function CharacterEditor({ character, save, close, advance = false }: {
     return !!chosenBySlot[slot.id] || !options.length &&
       (!slot.id.startsWith('origin:') || slot.label.startsWith('Substituir'));
   });
-  const progression = showProgression && identity.characterClass
+  const progression = (showProgression || advance) && identity.characterClass
     ? buildProgression(identity.characterClass, levelClasses, level, context, powerSelections, selectedChoices, powerTrainingSpecialties,
-      activeComplications.filter(getsComplicationPower).map(complicationPowerSlot)) : undefined;
+      activeComplications.filter(getsComplicationPower).map(complicationPowerSlot),
+      advance ? { names: previousClasses, abilities: previousPowers, spells: previousSpells, patron: identity.blessedPatron,
+        path: character?.sheet.spells.arcanePath } : undefined) : undefined;
   const progressionSlots = progression?.rows.flatMap(row => row.slots) ?? [];
   const complicationPathMet = (option: (typeof complications)[number]) =>
     !option.path || !!progression?.chosen.some(choice => choice.name === option.path);
@@ -1812,7 +1900,8 @@ function CharacterEditor({ character, save, close, advance = false }: {
     (slot.id === 'armor' && kitSelections.armor === noStartingArmor) || chosenKit.some(selection => selection.slot === slot.id),
   ) && startingCash !== undefined && balance >= 0;
   const readyToSave = !busy && !!identity.name.trim() && attributesComplete && (
-    !!character || (step === 'review' && canAdvanceFromPowers && kitComplete)
+    advance ? level > profile.level && !!progression?.complete :
+      !!character || (step === 'review' && canAdvanceFromPowers && kitComplete)
   );
   const combatPreview = step === 'review' && progression?.complete ? creationCombat(progression.names, progression.attributes,
     [...effects.powers, ...optionalEntries, ...classFeaturesReceived, ...allChoices.flatMap(choice => choice.ability ? [choice.ability] : [])],
@@ -1880,7 +1969,7 @@ function CharacterEditor({ character, save, close, advance = false }: {
     const cleaned = { name: identity.name.trim(), race: identity.race?.trim(), raceSelection: identity.raceSelection, characterClass: identity.characterClass?.trim(),
       origin: identity.origin?.trim(), deity: selectedDevotion && (!character && ![identity.characterClass, ...(progression?.names ?? [])].some(characterClass =>
         deityEligible(selectedDevotion, { ...identity, characterClass, blessedPatron })) ? undefined : selectedDevotion),
-      duyshidakk: identity.duyshidakk, blessedPatron: character ? identity.blessedPatron : blessedPatron };
+      duyshidakk: identity.duyshidakk, blessedPatron: blessedPatron ?? identity.blessedPatron };
     setBusy(true);
     try {
       let savedPhoto = photo;
@@ -1891,7 +1980,7 @@ function CharacterEditor({ character, save, close, advance = false }: {
         await source.copy(new File(Paths.document, savedPhoto));
       }
       const totals = progression?.attributes ?? initialAttributes;
-      const skillValues: Sheet['skills'] | undefined = !character && training ? Object.fromEntries(
+      const skillValues: Sheet['skills'] | undefined = advance && character ? { ...character.sheet.skills } : !character && training ? Object.fromEntries(
         [...trainedSkills].map(skill => [
           skill, { trained: true, ...(isCraft(skill) ? { specialty: craftName(skill) } : {}) },
         ]),
@@ -1903,9 +1992,9 @@ function CharacterEditor({ character, save, close, advance = false }: {
         ...(row?.name ? { acquiredClass: row.name, acquiredClassLevel: String(row.classLevel) } : {}),
       });
       const acquiredPowers = [
-        ...effects.powers.map(entry => character ? entry : {
+        ...(advance ? [] : effects.powers.map(entry => character ? entry : {
           ...entry, fields: { ...entry.fields, ...acquisitionFields(1, 'automatic') },
-        }),
+        })),
         ...optionalEntries.map(entry => ({ ...entry, fields: { ...entry.fields, ...acquisitionFields(1, 'choice') } })),
         ...(progression?.rows.flatMap(row => row.features.map(entry => ({
           ...entry, fields: { ...entry.fields, ...acquisitionFields(row.level, 'automatic', row) },
@@ -1923,7 +2012,7 @@ function CharacterEditor({ character, save, close, advance = false }: {
       let finalSize = size;
       if (skillValues) for (const [index, choice] of allChoices.entries()) {
         const row = choiceRows.get(choice);
-        const history = acquisitionFields(row?.level ?? 1, origin.automatic.includes(choice) ? 'automatic' : 'choice', row);
+        const history = acquisitionFields(row?.level ?? (advance ? level : 1), origin.automatic.includes(choice) ? 'automatic' : 'choice', row);
         if (choice.training) skillValues[choice.training] = {
           ...skillValues[choice.training], trained: true, ...(choice.specialty ? { specialty: choice.specialty } : {}),
         };
@@ -1940,12 +2029,12 @@ function CharacterEditor({ character, save, close, advance = false }: {
             category: 'Habilidade de classe', description: choice.description, activation: 'Passiva', ...history },
         });
         if (choice.ability) acquiredPowers.push({
-          ...choice.ability, id: `creation:${index}:${choice.ability.id}`,
+          ...choice.ability, id: advance ? `progression:${level}:${index}:${choice.ability.id}` : `creation:${index}:${choice.ability.id}`,
           fields: { ...choice.ability.fields, ...history, name: choice.attributeIncrease || choice.proficiency || choice.training ? choice.name : choice.ability.fields.name },
         });
         if (choice.size) finalSize = choice.size;
       }
-      if (skillValues && identity.race === 'Suraggel') {
+      if (skillValues && !advance && identity.race === 'Suraggel') {
         const planar = identity.raceSelection?.options['Herança planar'] ?? '';
         const bonuses: Skill[] = suraggelHeritages[planar]?.skills ??
           (!planar || planar === 'Luz Sagrada' || planar === 'Sombras Profanas'
@@ -1969,13 +2058,18 @@ function CharacterEditor({ character, save, close, advance = false }: {
       save({ ...cleaned, photo: savedPhoto, ...(progression ? { classLevels: progression.names } : {}) }, {
         ...profile, level, attributes: totals, racialModifiers: effects.modifiers, size: finalSize,
         ...(!character ? equipmentSkillPenalties(startingItems, context.proficiency) : {}),
-      }, !character || identity.raceSelection || character?.raceSelection ? acquiredPowers : undefined, skillValues,
+      }, advance || !character || identity.raceSelection || character?.raceSelection ? acquiredPowers : undefined, skillValues,
       combatPreview ? { items: startingItems, wealth: balance, combat: combatPreview,
-        spells: allChoices.flatMap(choice => choice.spell ? [choice.spell] : []).filter((spell, index, spells) =>
+        baseScores: Object.fromEntries(attributes.map((key, index) => [key, Number(scores[index])])) as SkillProfile['attributes'],
+        spells: allChoices.flatMap(choice => {
+          if (!choice.spell) return [];
+          const row = choiceRows.get(choice);
+          return [forBuild ? { ...choice.spell, fields: { ...choice.spell.fields, acquiredLevel: String(row?.level ?? 1) } } : choice.spell];
+        }).filter((spell, index, spells) =>
           spells.findIndex(other => powerKey(other.fields.name) === powerKey(spell.fields.name)) === index),
         spellAttribute: allChoices.find(choice => choice.spell?.fields.castingClass === identity.characterClass)?.spell?.fields.attribute ??
           allChoices.find(choice => choice.spell?.fields.castingClass)?.spell?.fields.attribute,
-      } : undefined);
+      } : undefined, advance ? allChoices.flatMap(choice => choice.spell ? [choice.spell] : []) : undefined);
     } catch {
       Alert.alert('Não foi possível salvar a foto', 'Escolha a imagem novamente e tente salvar.');
     } finally {
@@ -2429,14 +2523,16 @@ function CharacterEditor({ character, save, close, advance = false }: {
     </Overlay>;
   }
 
-  const showIdentity = !!character || step === 'identity';
-  const showAttributes = !!character || step === 'attributes';
+  const showIdentity = !advance && (!!character || step === 'identity');
+  const showAttributes = !advance && (!!character || step === 'attributes');
   const formTitle = character ? (advance ? 'Novo nível' : 'Editar personagem') : {
-    identity: 'Novo personagem', attributes: 'Atributos', skills: 'Perícias treinadas', powers: 'Poderes', equipment: 'Equipamento inicial', review: 'Resumo do personagem',
+    identity: forBuild ? 'Criar build' : 'Novo personagem', attributes: 'Atributos', skills: 'Perícias treinadas', powers: 'Poderes',
+    equipment: 'Equipamento inicial', review: forBuild ? 'Resumo da build' : 'Resumo do personagem',
   }[step];
 
   function back() {
     if (busy) return;
+    if (advance) { close(); return; }
     switch (step) {
       case 'review': setStep('equipment'); break;
       case 'equipment': setStep('powers'); break;
@@ -2447,8 +2543,11 @@ function CharacterEditor({ character, save, close, advance = false }: {
     }
   }
   return <Overlay title={formTitle} contentKey={step} close={back}>
+    {advance && character?.build && <BuildGuidance build={character.build} current={profile.level} target={level} />}
+    {preset && ['identity', 'skills', 'powers', 'equipment'].includes(step) &&
+      <BuildGuidance build={preset.build} current={0} target={level} />}
     {showIdentity && <>
-      <View style={s.hero}>
+      {!forBuild && <View style={s.hero}>
         <CharacterPortrait key={preview} uri={preview} />
         <View style={s.heroText}>
           <Pressable accessibilityRole="button" disabled={busy} style={[s.primary, busy && s.disabled]} onPress={pickPhoto}>
@@ -2458,7 +2557,7 @@ function CharacterEditor({ character, save, close, advance = false }: {
             <Text style={s.caption}>Remover foto</Text>
           </Pressable>}
         </View>
-      </View>
+      </View>}
       {identityFields.map(({ key, label }) => key !== 'name' ?
         <View key={key} style={s.field}>
           <Text style={s.label}>{key === 'deity' && needsDevotion(identity.characterClass) ? 'Devoção' : label}</Text>
@@ -2474,23 +2573,17 @@ function CharacterEditor({ character, save, close, advance = false }: {
         <Field key={key} label={label} value={identity[key]}
           onChange={value => setIdentity(previous => ({ ...previous, [key]: value }))} />)}
       <View style={s.field}>
-        <Text style={s.label}>Nível (1 a 20)</Text>
-        <View style={s.row}>
+        <Text style={s.label}>{character ? `Nível ${profile.level}` : 'Nível (1 a 20)'}</Text>
+        {character ? (profile.level < 20 && startAdvance ?
+          <Chip label="Subir de nível" onPress={startAdvance} /> : null) : <View style={s.row}>
           <Action icon="remove" label="Diminuir nível" disabled={busy || level === minimumLevel}
             onPress={() => setLevel(previous => Math.max(minimumLevel, previous - 1))} />
           <Text style={[s.cardTitle, s.grow, s.levelValue]} accessibilityLiveRegion="polite"
             accessibilityLabel={`Nível ${level} de 20`}>{level}</Text>
           <Action icon="add" label="Aumentar nível" disabled={busy || level === 20}
             onPress={() => setLevel(previous => Math.min(20, previous + 1))} />
-        </View>
+        </View>}
       </View>
-      {character?.build && level > profile.level && <View style={s.card}>
-        <Text style={s.cardTitle}>Sugestões de {character.build.name}</Text>
-        {buildSuggestions(character.build, profile.level, level).map(([number, step]) => step && <View key={number}>
-          <Text style={s.gold}>Nível {number}</Text><BuildStepDetails step={step} />
-        </View>)}
-        {!character.build.steps[level] && <Text style={s.caption}>A build ainda não tem sugestões para o nível {level}.</Text>}
-      </View>}
     </>}
     {!character && showIdentity && <>
       {!!missingIdentity.length && <Text style={s.caption}>
@@ -2610,7 +2703,8 @@ function CharacterEditor({ character, save, close, advance = false }: {
         <Text style={s.primaryText}>Próximo</Text>
       </Pressable>
     </>}
-    {!character && step === 'powers' && <>
+    {(!character || advance) && step === 'powers' && <>
+      {!advance && <>
       <Pressable accessibilityRole="button" disabled={busy} style={s.row} onPress={() => setStep('skills')}>
         <Ionicons name="chevron-back" size={18} color={colors.accent} />
         <Text style={s.cardTitle}>Voltar</Text>
@@ -2664,6 +2758,7 @@ function CharacterEditor({ character, save, close, advance = false }: {
             active={treasurerSkill === skill} onPress={() => setTreasurerSkill(skill)} />)}
         </View>}
       </View>}
+      </>}
       <Text style={s.cardTitle} accessibilityRole="header">Progressão por nível</Text>
       {progression?.rows.map((row, index) => {
         const unlocked = index === 0 || !!progression.rows[index - 1]?.complete;
@@ -2688,10 +2783,13 @@ function CharacterEditor({ character, save, close, advance = false }: {
           {showPowerSlots(row.slots)}
         </View>;
       })}
-      <Pressable accessibilityRole="button" disabled={!canAdvanceFromPowers}
+      {advance ? <Pressable accessibilityRole="button" disabled={!readyToSave}
+        style={[s.primary, !readyToSave && s.disabled]} onPress={() => void submit()}>
+        <Text style={s.primaryText}>Confirmar nível {level}</Text>
+      </Pressable> : <Pressable accessibilityRole="button" disabled={!canAdvanceFromPowers}
         style={[s.primary, !canAdvanceFromPowers && s.disabled]} onPress={() => setStep('equipment')}>
         <Text style={s.primaryText}>Próximo</Text>
-      </Pressable>
+      </Pressable>}
     </>}
     {!character && (step === 'equipment' || step === 'review') && <>
       <Pressable accessibilityRole="button" disabled={busy} style={s.row} onPress={back}>
@@ -2775,44 +2873,10 @@ function CharacterEditor({ character, save, close, advance = false }: {
         </View>
         <Pressable accessibilityRole="button" disabled={!readyToSave}
           style={[s.primary, !readyToSave && s.disabled]} onPress={submit}>
-          <Text style={s.primaryText}>Criar personagem</Text>
+          <Text style={s.primaryText}>{forBuild ? 'Continuar para a build' : 'Criar personagem'}</Text>
         </Pressable>
       </>}
     </>}
-  </Overlay>;
-}
-
-function CombatEditor({ combat, automatic, save, close }: {
-  combat: Combat; automatic: Combat; save: (combat: Combat) => void; close: () => void;
-}) {
-  const rows = [
-    { key: 'hpCurrent', label: 'PV atuais' }, { key: 'hpMax', label: 'PV máximos' },
-    { key: 'mpCurrent', label: 'PM atuais' }, { key: 'mpMax', label: 'PM máximos' }, { key: 'defense', label: 'Defesa' },
-  ] as const;
-  const [draft, setDraft] = useState({ hpCurrent: String(combat.hp.current), hpMax: String(combat.hp.max),
-    mpCurrent: String(combat.mp.current), mpMax: String(combat.mp.max), defense: String(combat.defense), speed: combat.speed });
-  function submit() {
-    if (!rows.every(({ key }) => integer(draft[key])) || Number(draft.hpMax) < 0 ||
-      Number(draft.hpCurrent) > Number(draft.hpMax) || Number(draft.mpCurrent) < 0 ||
-      Number(draft.mpCurrent) > Number(draft.mpMax) || Number(draft.defense) < 0) {
-      Alert.alert('Revise os valores', 'Use valores inteiros e confira os limites de Vida e Mana.');
-      return;
-    }
-    save({ hp: { current: Number(draft.hpCurrent), max: Number(draft.hpMax) },
-      mp: { current: Number(draft.mpCurrent), max: Number(draft.mpMax) }, defense: Number(draft.defense), speed: draft.speed.trim(), temporary: combat.temporary,
-      manual: { hp: Number(draft.hpMax) !== automatic.hp.max, mp: Number(draft.mpMax) !== automatic.mp.max,
-        defense: Number(draft.defense) !== automatic.defense, speed: !!draft.speed.trim() && draft.speed.trim() !== automatic.speed } });
-  }
-  return <Overlay title="Dados de combate" close={close}>
-    <View style={s.grid}>{rows.map(({ key, label }) => <View style={s.profileField} key={key}>
-      <Field label={label} value={draft[key]} onChange={value => setDraft(previous => ({ ...previous, [key]: value }))} />
-    </View>)}</View>
-    <Chip label="Restaurar valores automáticos" onPress={() => setDraft(previous => ({
-      ...previous, hpCurrent: String(automatic.hp.current), hpMax: String(automatic.hp.max),
-      mpCurrent: String(automatic.mp.current), mpMax: String(automatic.mp.max), defense: String(automatic.defense), speed: automatic.speed,
-    }))} />
-    <Field label="Deslocamento" value={draft.speed} onChange={value => setDraft(previous => ({ ...previous, speed: value }))} />
-    <Pressable accessibilityRole="button" style={s.primary} onPress={submit}><Text style={s.primaryText}>Salvar</Text></Pressable>
   </Overlay>;
 }
 
@@ -2826,6 +2890,10 @@ function TemporaryCombatField({ label, value, onChange }: { label: string; value
   </View>;
 }
 
+function characterCombatDefaults(character: Character, sheet: Sheet) {
+  return combatProfile(character, sheet.skillProfile ?? defaultProfile, sheet.lists.inventory ?? [], sheet.spells, sheet.lists.abilities ?? []);
+}
+
 function CharacterSheet({ character, setSheet, close, edit, advance }: {
   character: Character; setSheet: (update: (sheet: Sheet) => Sheet) => void; close: () => void; edit: () => void; advance: () => void;
 }) {
@@ -2837,7 +2905,7 @@ function CharacterSheet({ character, setSheet, close, edit, advance }: {
   const [expandedSkill, setExpandedSkill] = useState<Skill>();
   const [skillInfo, setSkillInfo] = useState<{ key: Skill; title: string }>();
   const [skillEdit, setSkillEdit] = useState<{ skill: Skill; part: SkillPart; label: string; text: string; attribute: Attribute }>();
-  const [combatOpen, setCombatOpen] = useState(false);
+  const [defenseOpen, setDefenseOpen] = useState(false);
   const [abilityPickerOpen, setAbilityPickerOpen] = useState(false);
   const [abilityQuery, setAbilityQuery] = useState('');
   const [selectedAbilityId, setSelectedAbilityId] = useState<string>();
@@ -2868,7 +2936,7 @@ function CharacterSheet({ character, setSheet, close, edit, advance }: {
     ...savedProfile, ...equipmentSkillPenalties(sheet.lists.inventory, proficiencies),
   } : savedProfile;
   function combatDefaults(source: Sheet) {
-    return combatProfile(character, source.skillProfile ?? defaultProfile, source.lists.inventory ?? [], source.spells, source.lists.abilities ?? []);
+    return characterCombatDefaults(character, source);
   }
   const defaults = combatDefaults(sheet);
   const combat = resolveCombat(sheet.combat, defaults);
@@ -3092,7 +3160,6 @@ function CharacterSheet({ character, setSheet, close, edit, advance }: {
             </View>
             <View style={s.heroEdit}>
               <Action icon="create-outline" label="Editar personagem" onPress={edit} />
-              <Action icon="options-outline" label="Configurar dados de combate" onPress={() => setCombatOpen(true)} />
             </View>
           </View>
           {[
@@ -3126,22 +3193,8 @@ function CharacterSheet({ character, setSheet, close, edit, advance }: {
             <Text accessibilityRole="header" style={s.label}>Defesa</Text>
             <Text style={s.sheetSummaryValue}>{combat.defense + (combat.temporary?.defense ?? 0)}</Text>
             <View style={s.combatDefenseSettings}>
-              <Action icon="options-outline" label="Configurar dados de combate" onPress={() => setCombatOpen(true)} />
+              <Action icon="options-outline" label="Ver composição da Defesa" onPress={() => setDefenseOpen(true)} />
             </View>
-          </View>
-          <View style={s.combatDefenseParts}>
-            {[
-              ...defaults.defenseParts,
-              ...(combat.defense !== defaults.defense ? [{ label: 'Ajuste manual', value: combat.defense - defaults.defense }] : []),
-              ...(combat.temporary?.defense ? [{ label: 'Temporária', value: combat.temporary.defense }] : []),
-            ].map(({ label, value }, index) => <View key={label} style={s.combatDefensePart}>
-              <Text style={s.caption}>{label}</Text>
-              <Text style={s.cardTitle}>{index === 0 ? value : signed(value)}</Text>
-            </View>)}
-          </View>
-          <View style={s.combatDefenseParts}>
-            <TemporaryCombatField label="Defesa temporária" value={combat.temporary?.defense}
-              onChange={value => setTemporaryCombat('defense', value)} />
           </View>
           {Object.values(combat.manual ?? {}).some(Boolean) && <Text style={s.caption}>A ficha tem valores de combate ajustados manualmente.</Text>}
           {resourceDefinitions.map(({ id, label, color }) => <View key={id} style={s.inline}>
@@ -3448,11 +3501,23 @@ function CharacterSheet({ character, setSheet, close, edit, advance }: {
       ])} />}
       </>}
     </Overlay>}
-    {combatOpen && <CombatEditor combat={combat} automatic={resolveCombat({ ...combat, manual: {} }, defaults)}
-      close={() => setCombatOpen(false)} save={next => {
-      setSheet(previous => ({ ...previous, combat: next }));
-      setCombatOpen(false);
-    }} />}
+    {defenseOpen && <Overlay title="Composição da Defesa" close={() => setDefenseOpen(false)}>
+      <View style={s.card}>
+        <Text style={s.cardTitle}>Defesa total · {combat.defense + (combat.temporary?.defense ?? 0)}</Text>
+        <View style={s.combatDefenseParts}>
+          {[
+            ...defaults.defenseParts,
+            ...(combat.defense !== defaults.defense ? [{ label: 'Ajuste manual', value: combat.defense - defaults.defense }] : []),
+            ...(combat.temporary?.defense ? [{ label: 'Temporária', value: combat.temporary.defense }] : []),
+          ].map(({ label, value }, index) => <View key={label} style={s.combatDefensePart}>
+            <Text style={s.caption}>{label}</Text>
+            <Text style={s.cardTitle}>{index === 0 ? value : signed(value)}</Text>
+          </View>)}
+        </View>
+        <TemporaryCombatField label="Defesa temporária" value={combat.temporary?.defense}
+          onChange={value => setTemporaryCombat('defense', value)} />
+      </View>
+    </Overlay>}
     {skillEdit && <Overlay title={skillEdit.label} close={() => setSkillEdit(undefined)}>
       {skillEdit.part === 'attributeValue' && <View style={s.wrap}>{attributes.map(attribute => <Chip key={attribute} label={attribute}
         active={attribute === skillEdit.attribute} onPress={() => setSkillEdit({ ...skillEdit, attribute, text: '' })} />)}</View>}
@@ -4684,6 +4749,7 @@ function Rubi20() {
   const [characters, setCharacters] = useState<Character[]>();
   const [characterId, setCharacterId] = useState<string>();
   const [characterEditor, setCharacterEditor] = useState<'new' | 'edit' | 'advance'>();
+  const [preset, setPreset] = useState<{ build: Build; level: number }>();
   const [characterToDelete, setCharacterToDelete] = useState<Character>();
   const [storageError, setStorageError] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
@@ -4733,7 +4799,7 @@ function Rubi20() {
     setDestination(next);
   }
 
-  function saveCharacter(identity: Identity, skillProfile: SkillProfile, powers?: Entry[], training?: Sheet['skills'], gear?: StartingGear) {
+  function saveCharacter(identity: Identity, skillProfile: SkillProfile, powers?: Entry[], training?: Sheet['skills'], gear?: StartingGear, levelSpells?: Entry[]) {
     if (!identity.name || !characters) return;
     function updateSheet(sheet: Sheet, previous?: Identity): Sheet {
       const randomDuendeBonus = (value?: Identity) => value?.race === 'Duende' && value.raceSelection?.randomDuende ? 2 : 0;
@@ -4752,45 +4818,36 @@ function Rubi20() {
     }
     if (characterEditor !== 'new' && character) {
       setCharacters(previous => previous?.map(item => item.id === character.id ?
-        { ...item, ...identity, sheet: updateSheet(item.sheet, item) } : item));
+        { ...item, ...identity, sheet: characterEditor === 'advance' ? {
+          ...item.sheet, skillProfile, skills: training ?? item.sheet.skills,
+          lists: { ...item.sheet.lists,
+            abilities: uniqueById([...(item.sheet.lists.abilities ?? []), ...(powers ?? [])]),
+            spells: [...(item.sheet.lists.spells ?? []), ...(levelSpells ?? []).filter(spell =>
+              !(item.sheet.lists.spells ?? []).some(known => powerKey(known.fields.name) === powerKey(spell.fields.name)))],
+          },
+        } : updateSheet(item.sheet, item) } : item));
     } else {
       const id = Date.now().toString(36) + Math.random().toString(36).slice(2);
       setCharacters(previous => [...(previous ?? []), {
-        id, ...identity, sheet: updateSheet({
+        id, ...identity, build: preset?.build, sheet: updateSheet({
           ...initial, skills: training ?? initial.skills,
           ...(gear ? { lists: { inventory: gear.items, spells: gear.spells }, inventory: { TS: String(gear.wealth) },
             spells: gear.spellAttribute ? { attribute: gear.spellAttribute } : initial.spells, combat: { ...gear.combat, manual: {} } } : {}),
         }),
       }]);
+      if (preset) {
+        setDestination('characters');
+        setCharacterId(id);
+      }
     }
+    setPreset(undefined);
     setCharacterEditor(undefined);
   }
 
-  function createFromBuild(build: Build) {
+  function createFromBuild(build: Build, level: number) {
     if (!characters) return;
-    const id = Date.now().toString(36) + Math.random().toString(36).slice(2);
-    const { selection, profile, powers } = startingBuild(build);
-    const first = build.steps[1];
-    const sheet: Sheet = {
-      ...initial,
-      skillProfile: profile,
-      skills: Object.fromEntries(build.trained.map(skill => [skill, { trained: true }])),
-      lists: {
-        abilities: [...powers, ...buildStartingEntries(build, catalog.abilities ?? [], first?.abilities).filter(ability =>
-          !powers.some(power => power.fields.name === ability.fields.name))].map(entry => ({
-          ...entry, fields: { ...entry.fields, acquiredLevel: '1',
-            acquisition: powers.includes(entry) || entry.fields.category === 'Habilidade de classe' ? 'automatic' : 'choice' },
-        })),
-        spells: buildStartingEntries(build, catalog.spells ?? [], first?.spells),
-        inventory: buildStartingEntries(build, catalog.inventory ?? [], first?.equipment),
-      },
-    };
-    setCharacters(previous => [...(previous ?? []), {
-      id, name: build.name, race: build.race, raceSelection: selection, characterClass: build.characterClass,
-      origin: build.origin, deity: build.deity, sheet, build,
-    }]);
-    setDestination('characters');
-    setCharacterId(id);
+    setPreset({ build, level });
+    setCharacterEditor('new');
   }
 
   function deleteCharacter() {
@@ -4865,8 +4922,9 @@ function Rubi20() {
     {characterToDelete && <RubiDialog title="Excluir personagem?"
       summary={`A ficha de ${characterToDelete.name} será apagada deste aparelho.`}
       close={() => setCharacterToDelete(undefined)} confirm={deleteCharacter} />}
-    {characterEditor && <CharacterEditor character={characterEditor === 'new' ? undefined : character} advance={characterEditor === 'advance'}
-      save={saveCharacter} close={() => setCharacterEditor(undefined)} />}
+    {characterEditor && <CharacterEditor key={characterEditor} character={characterEditor === 'new' ? undefined : character} advance={characterEditor === 'advance'}
+      startAdvance={characterEditor === 'edit' ? () => setCharacterEditor('advance') : undefined}
+      preset={preset} save={saveCharacter} close={() => { setPreset(undefined); setCharacterEditor(undefined); }} />}
   </SafeAreaView>;
 }
 
