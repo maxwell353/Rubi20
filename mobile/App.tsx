@@ -2597,7 +2597,7 @@ function CharacterEditor({ character, save, close, advance = false }: {
       {progression?.rows.map((row, index) => {
         const unlocked = index === 0 || !!progression.rows[index - 1]?.complete;
         return <View key={row.level} style={s.card}>
-          <Text style={s.label}>{row.level}º nível de personagem</Text>
+          <Text style={s.cardTitle} accessibilityRole="header">{row.level}º nível de personagem</Text>
           {row.level === 1 ? <Text style={s.cardTitle}>{row.name} · 1º nível de classe</Text> :
             <Pressable accessibilityRole="button" style={s.row} disabled={busy || !unlocked}
               accessibilityState={{ disabled: !unlocked || busy }} onPress={() => {

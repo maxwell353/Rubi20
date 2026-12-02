@@ -168,6 +168,10 @@ function mechanicalWonders(selection: RaceSelection): PowerChoice[] {
 export function racialPowerSlots(race: string | undefined, selection: RaceSelection, origin?: string): PowerSlot[] {
   const slot = (id: string, label: string, options: PowerChoice[]) => ({ id, label, options });
   switch (race) {
+    case 'Qareen':
+      return [slot('qareen-tatuagem', 'Tatuagem Mística · Magia de 1º círculo (Carisma)', spellCatalog
+        .filter(spell => spell.fields.circle === '1º' && ['Arcana', 'Divina', 'Universal'].includes(spell.fields.category))
+        .map(spell => spellChoice(spell, 'Car')))];
     case 'Suraggel': {
       const heritage = selection.options['Herança planar'];
       if (heritage === 'Magika') return [slot('magika', 'Magia de Magika', spellCatalog

@@ -41,7 +41,7 @@ const golemSources = {
   'Fogo': elemental('Fonte Elemental: Fogo', 'fogo'),
   'Terra': elemental('Fonte Elemental: Terra', 'ácido'),
   'Alquímica': { powers: [['Fonte Alquímica', 'Ingira um item alquímico com uma ação padrão para recuperar 1 PM.']] },
-  'Sagrada': { powers: [['Fonte Sagrada', 'Escolha uma magia divina de 1º círculo baseada em Sabedoria. Pode trocá-la por ritual com pergaminho.']] },
+  'Sagrada': { powers: [['Fonte Sagrada', 'Escolha uma magia divina de 1º círculo (atributo-chave Sabedoria). Pode trocá-la por ritual com pergaminho.']] },
   'Vapor': { powers: [['Fonte de Vapor', 'Imune a fogo, que aumenta o deslocamento em 4,5m por 1 rodada. Frio deixa lento. Pode gastar PM para soprar fogo em cone de 4,5m.']] },
 } satisfies Record<string, Rule>;
 const golemSizes = {
@@ -56,7 +56,7 @@ const pickPowers = (label: string, count: number, powers: Power[], repeatable?: 
   }));
 };
 export const duendeGiftGroups = pickPowers('Presente de Magia e de Caos', 3, [
-  ['Afinidade Elemental', 'Escolha água, fogo ou vegetação para receber benefícios e magias correspondentes. Use Carisma.'],
+  ['Afinidade Elemental', 'Escolha água, fogo ou vegetação para receber os benefícios e as magias correspondentes (atributo-chave Carisma).'],
   ['Encantar Objetos', 'Ação de movimento para aplicar um encanto sem pré-requisitos a um item até o fim da cena ou até usar o poder novamente.', 3],
   ['Enfeitiçar', 'Lança Enfeitiçar e usa aprimoramentos segundo os círculos de um arcanista do mesmo nível.'],
   ['Invisibilidade', 'Lança Invisibilidade e usa aprimoramentos segundo os círculos de um arcanista do mesmo nível.'],
@@ -73,7 +73,7 @@ const dragonBlessings = pickPowers('Bênção de Kallyadranoch', 2, [
   ['Armamento Kallyanach', 'Escolha cauda, chifres ou mordida (1d6). Pode fazer um ataque extra com a arma natural ao agredir com outra arma.', 1],
   ['Asas Dracônicas', 'Voa com deslocamento 9m por rodada. Fica vulnerável enquanto voa assim.', 1],
   ['Escamas Elementais', '+2 na Defesa e aumenta para 10 a redução de dano da Herança Dracônica.'],
-  ['Prática Arcana', 'Escolha uma magia arcana de 1º círculo que cause dano da sua herança. Use Inteligência.'],
+  ['Prática Arcana', 'Escolha uma magia arcana de 1º círculo que cause dano do tipo associado à sua herança (atributo-chave Inteligência).'],
   ['Sentidos Dracônicos', 'Recebe faro e visão no escuro.'],
   ['Sopro de Dragão', 'Ação padrão. Cone de 6m que causa 1d12 do tipo da herança (Ref CD Con reduz à metade). A cada quatro níveis após o primeiro, pode gastar +1 PM por +1d12.', 1],
 ], 'Prática Arcana');
@@ -97,7 +97,7 @@ export const raceRules: Record<string, RaceRule> = {
     ['Tradição de Heredrimm', 'Trata armas tradicionais anãs como simples e recebe +2 em ataques com elas.'],
   ] },
   Dahllan: { fixed: { Sab: 2, Des: 1, Int: -1 }, powers: [
-    ['Amiga das Plantas', 'Pode lançar Controlar Plantas usando Sabedoria.'],
+    ['Amiga das Plantas', 'Pode lançar Controlar Plantas (atributo-chave Sabedoria).'],
     ['Armadura de Allihanna', 'Endurece a pele para receber +2 na Defesa até o fim da cena.', 1],
     ['Empatia Selvagem', 'Comunica-se com animais e pode usar Adestramento para mudar a atitude deles.'],
   ] },
@@ -121,7 +121,7 @@ export const raceRules: Record<string, RaceRule> = {
   Qareen: { fixed: { Car: 2, Int: 1, Sab: -1 }, powers: [
     ['Desejos', 'Magias pedidas por outra criatura desde o último turno custam 1 PM a menos.'],
     ['Resistência Elemental', 'Escolha ácido, eletricidade, fogo, frio, luz ou trevas. Recebe RD 10 contra o tipo escolhido.'],
-    ['Tatuagem Mística', 'Escolha uma magia de 1º círculo baseada em Carisma. Se reaprendê-la, seu custo é reduzido em 1 PM.'],
+    ['Tatuagem Mística', 'Você pode lançar uma magia de 1º círculo a sua escolha, arcana ou divina (atributo-chave Carisma). Se aprender essa magia novamente, seu custo diminui em 1 PM.'],
   ] },
   Golem: { fixed: { For: 1, Car: -1 }, powers: [chassi, construct, purpose], groups: [
     { label: 'Chassi', options: {
@@ -151,14 +151,14 @@ export const raceRules: Record<string, RaceRule> = {
   ] },
   Osteon: { fixed: { Con: -1 }, count: 3, exclude: 'Con', powers: [['Armadura Óssea', 'RD 5 contra corte, frio e perfuração.'], ...osteon] },
   'Sereia/Tritão': { count: 3, powers: [
-    ['Canção dos Mares', 'Escolha duas magias entre Amedrontar, Comando, Despedaçar, Enfeitiçar, Hipnotismo e Sono. Use Carisma.'],
+    ['Canção dos Mares', 'Escolha duas magias entre Amedrontar, Comando, Despedaçar, Enfeitiçar, Hipnotismo e Sono (atributo-chave Carisma).'],
     ['Mestre do Tridente', 'Tridente conta como arma simples. +2 no dano de azagaias, lanças e tridentes.'],
     ['Transformação Anfíbia', 'Respira na água, nada 12m e anda 9m em terra. Precisa de contato diário com água para recuperar PM em descanso.'],
   ] },
   Sílfide: { fixed: { Car: 2, Des: 1, For: -2 }, size: 'Minúsculo', powers: [
     ['Asas de Borboleta', 'Paira a 1,5m com deslocamento 9m. Pode voar 12m por rodada ao gastar PM.', 1],
     ['Espírito da Natureza', 'Espírito com visão na penumbra que fala com animais.'],
-    ['Magia das Fadas', 'Escolha duas magias entre Criar Ilusão, Enfeitiçar, Luz e Sono. Use Carisma.'],
+    ['Magia das Fadas', 'Escolha duas magias entre Criar Ilusão, Enfeitiçar, Luz e Sono (atributo-chave Carisma).'],
   ] },
   Suraggel: { powers: [['Herança Divina', 'Espírito com visão no escuro.']], groups: [
     { label: 'Ascendência', options: {
@@ -190,7 +190,7 @@ export const raceRules: Record<string, RaceRule> = {
   ] },
   Eiradaan: { fixed: { Sab: 2, Car: 1, For: -1 }, powers: [
     ['Essência Feérica', 'Espírito com visão na penumbra que fala com animais.'],
-    ['Magia Instintiva', 'Pode usar Sabedoria para magias arcanas e Misticismo. Recebe 1 PM para aprimorar a magia que estiver lançando.'],
+    ['Magia Instintiva', 'Pode usar Sabedoria como atributo-chave de magias arcanas e de Misticismo. Recebe 1 PM para aprimorar a magia que estiver lançando.'],
   ] },
   Galokk: { fixed: { For: 1, Con: 1, Car: -1 }, count: 1, size: 'Grande', powers: [
     ['Força dos Titãs', 'Em ataque corpo a corpo ou de arremesso, resultados máximos nos dados de dano geram dados extras até o limite da sua Força.', 1],
@@ -202,7 +202,7 @@ export const raceRules: Record<string, RaceRule> = {
   ] },
   Sátiro: { fixed: { Car: 2, Des: 1, Sab: -1 }, powers: [
     ['Festeiro Feérico', 'Espírito com visão na penumbra e +2 em Atuação e Fortitude.'],
-    ['Instrumentista Mágico', 'Com um instrumento em mãos, lança Amedrontar, Enfeitiçar, Hipnotismo e Sono usando Carisma.'],
+    ['Instrumentista Mágico', 'Com um instrumento em mãos, lança Amedrontar, Enfeitiçar, Hipnotismo e Sono (atributo-chave Carisma).'],
     ['Marrada', 'Arma natural de 1d6 de impacto. Pode atacar com ela após agredir com outra arma.', 1],
     ['Pernas Caprinas', 'Deslocamento 12m e pode usar Destreza em Atletismo.'],
   ] },
@@ -252,7 +252,7 @@ export const raceRules: Record<string, RaceRule> = {
     ['Terror Vivo', 'Pode usar Força em Intimidação. Escolha um poder da Tormenta que não conte para perda de Carisma.'],
   ] },
   Kappa: { fixed: { Des: 2, Con: 1, Car: -1 }, powers: [
-    ['Alma da Água', 'Espírito com deslocamento de natação igual ao terrestre.'], ['Carapaça Kappa', 'Não pode ser flanqueado. Tem cobertura leve se submerso ou caído. Sem armadura pesada, soma Con à Defesa até o nível ou recebe +2 se já soma Con.'], ['Tigela D’água', 'Se falhar por 5 ou mais ao resistir a agarrar, derrubar ou empurrar, derrama a água da cabeça e fica enjoado até enchê-la.'], ['Cura das Águas', 'Pode lançar Curar Ferimentos com Sabedoria enquanto a água da cabeça estiver cheia.'],
+    ['Alma da Água', 'Espírito com deslocamento de natação igual ao terrestre.'], ['Carapaça Kappa', 'Não pode ser flanqueado. Tem cobertura leve se submerso ou caído. Sem armadura pesada, soma Con à Defesa até o nível ou recebe +2 se já soma Con.'], ['Tigela D’água', 'Se falhar por 5 ou mais ao resistir a agarrar, derrubar ou empurrar, derrama a água da cabeça e fica enjoado até enchê-la.'], ['Cura das Águas', 'Pode lançar Curar Ferimentos (atributo-chave Sabedoria) enquanto a água da cabeça estiver cheia.'],
   ] },
   Kobolds: { fixed: { Des: 2, For: -1 }, powers: [
     ['Ajuntamento Escamoso', 'Uma criatura Média de dois braços que passa por espaços de criaturas Pequenas. Tem vulnerabilidade a dano em área. Contra efeito de alvo único sem dano, rola dois dados na resistência e usa o melhor.'],

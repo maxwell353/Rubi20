@@ -4739,7 +4739,7 @@
       "origin": "Bucaneiro",
       "name": "Charme Cafajeste",
       "requirements": "treinado em Enganação, 3º nível de bucaneiro.",
-      "description": "Você aprende e pode lançar Enfeitiçar (atributo- -chave Carisma). A CD para resistir a esta habilidade aumenta em +2 para criaturas inamistosas e em +5 para criaturas hostis. Esta não é uma habilidade mágica e provém de sua habilidade de cativar seus adversários (veja “Magias Simuladas”, p. 44)."
+      "description": "Você aprende e pode lançar Enfeitiçar (atributo-chave Carisma). A CD para resistir a esta habilidade aumenta em +2 para criaturas inamistosas e em +5 para criaturas hostis. Esta não é uma habilidade mágica e provém de sua habilidade de cativar seus adversários (veja “Magias Simuladas”, p. 44)."
     },
     {
       "page": 59,
@@ -4908,7 +4908,7 @@
       "origin": "Caçador",
       "name": "Elo Com a Natureza Maior",
       "requirements": "Elo com a Natureza.",
-      "description": "Escolha duas magias entre Abençoar Alimentos, Acalmar Animal, Alarme, Aviso, Conjurar Armadilhas, Detectar Ameaças, Orientação ou Suporte Ambiental. Você aprende e pode lançar as magias escolhidas (atributo- -chave Sabedoria) e pode usar seus aprimoramentos como se tivesse acesso aos mesmos círculos de magia que um druida do seu nível. Você pode escolher este poder mais vezes para magias diferentes."
+      "description": "Escolha duas magias entre Abençoar Alimentos, Acalmar Animal, Alarme, Aviso, Conjurar Armadilhas, Detectar Ameaças, Orientação ou Suporte Ambiental. Você aprende e pode lançar as magias escolhidas (atributo-chave Sabedoria) e pode usar seus aprimoramentos como se tivesse acesso aos mesmos círculos de magia que um druida do seu nível. Você pode escolher este poder mais vezes para magias diferentes."
     },
     {
       "page": 61,
@@ -7123,7 +7123,7 @@
       "group": "Racial",
       "origin": "Goblin",
       "name": "Falatório Criativo",
-      "description": "Escolha uma perícia originalmente baseada em Carisma. Você pode usar Inteligência como atributo- -chave dessa perícia."
+      "description": "Escolha uma perícia originalmente baseada em Carisma. Você pode usar Inteligência como atributo-chave dessa perícia."
     },
     {
       "page": 88,
@@ -8066,7 +8066,7 @@
       "origin": "Carteador",
       "name": "Jogo Perigoso",
       "requirements": "treinado em Misticismo, Ás na Manga.",
-      "description": "Só um tolo joga com as cartas que lhe foram dadas. Você pode gastar uma ação completa para fazer uma aposta com uma entidade sobrenatural. Escolha uma magia de 1º círculo, arcana ou divina, e faça um teste de Jogatina (CD 20 + o custo em PM da magia). Se passar, até o fim da cena, ou até usar este poder novamente, você pode lançar essa magia (atributo- -chave Carisma) e pode usar seus aprimoramentos como se tivesse acesso aos mesmos círculos de magia que um bardo do seu nível. Se falhar, você perde 2 PM para cada círculo da magia. A cada dois outros poderes da distinção, você pode escolher magias de um círculo acima do 1º."
+      "description": "Só um tolo joga com as cartas que lhe foram dadas. Você pode gastar uma ação completa para fazer uma aposta com uma entidade sobrenatural. Escolha uma magia de 1º círculo, arcana ou divina, e faça um teste de Jogatina (CD 20 + o custo em PM da magia). Se passar, até o fim da cena, ou até usar este poder novamente, você pode lançar essa magia (atributo-chave Carisma) e pode usar seus aprimoramentos como se tivesse acesso aos mesmos círculos de magia que um bardo do seu nível. Se falhar, você perde 2 PM para cada círculo da magia. A cada dois outros poderes da distinção, você pode escolher magias de um círculo acima do 1º."
     },
     {
       "page": 138,

@@ -6,6 +6,7 @@ const books = {
   threats: 'Ameaças de Arton',
   heroes: 'Heróis de Arton',
   gods: 'Deuses de Arton',
+  magazine: 'Dragão Brasil',
 } as const;
 
 const baseMana: Record<string, string> = { '1': '1', '2': '3', '3': '6', '4': '10', '5': '15' };
@@ -13,19 +14,21 @@ const baseMana: Record<string, string> = { '1': '1', '2': '3', '3': '6', '4': '1
 type SpellReference = {
   name: string;
   circle: string;
-  page: number;
+  page?: number;
+  issue?: number;
   extraPage?: number;
   extraEnhancements?: string;
   [field: string]: string | number | undefined;
 };
 
 export const spellCatalog: Entry[] = (Object.keys(books) as (keyof typeof books)[]).flatMap(book =>
-  (data[book] as SpellReference[]).map(({ name, circle, page, extraPage, extraEnhancements, ...reference }) => {
+  (data[book] as SpellReference[]).map(({ name, circle, page, issue, extraPage, extraEnhancements, ...reference }) => {
+    const source = [books[book], issue && `#${issue}`, page && `p. ${page}`].filter(Boolean).join(' · ');
     const fields: Entry['fields'] = {
       name,
       circle: `${circle}º`,
       mana: baseMana[circle],
-      source: `${books[book]} · p. ${page}`,
+      source,
       sourceBooks: books[book],
     };
     for (const [key, value] of Object.entries(reference)) {
