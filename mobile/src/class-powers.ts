@@ -1,7 +1,10 @@
 // Livro Básico — Jogo do Ano e Heróis de Arton v1.1.
 type ClassPower = { name: string; description: string; prerequisites?: string };
 
-export const classPowers: Record<string, { base: ClassPower[]; heroes: ClassPower[] }> = {
+import { fradePowers } from './frade';
+
+export const classPowers: Record<string, { base: ClassPower[]; heroes: ClassPower[]; gods?: ClassPower[] }> = {
+  Frade: { base: [], heroes: [], gods: fradePowers },
   "Arcanista": {
     base: [
       {

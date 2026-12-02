@@ -1,7 +1,10 @@
+import { collectiveDevotions } from './devotion-rules';
+
 // Livro Básico e Deuses de Arton, capítulos 1 e 3.
 type DeityDetail = { description: string; powers?: string[]; obligations?: string };
 
 export const deityDetails: Record<string, DeityDetail> = {
+  ...collectiveDevotions,
   "Aharadak": {
     description: "Deus da Tormenta, uma inteligência alienígena que espalha a influência rubra sobre Arton.",
     powers: ["Afinidade com a Tormenta", "Êxtase da Loucura", "Percepção Temporal", "Rejeição Divina", "Corromper Equipamento", "Espalhar a Corrupção", "Júbilo na Dor", "Mediador da Tempestade"],

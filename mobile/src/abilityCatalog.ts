@@ -49,9 +49,9 @@ function addAbility(ability: Ability) {
 }
 
 for (const [characterClass, powers] of Object.entries(classPowers)) {
-  for (const book of ['basic', 'heroes'] as const) {
+  for (const book of ['basic', 'heroes', 'gods'] as const) {
     const sourceBooks = book === 'basic' && (variants.has(characterClass) || characterClass === 'Treinador') ? books.heroes : books[book];
-    for (const power of powers[book === 'basic' ? 'base' : 'heroes']) {
+    for (const power of powers[book === 'basic' ? 'base' : book] ?? []) {
       addAbility({ ...power, requirements: power.prerequisites, category: 'Poder', type: 'Classe', group: characterClass,
         source: sourceBooks, sourceBooks });
     }
@@ -59,7 +59,8 @@ for (const [characterClass, powers] of Object.entries(classPowers)) {
 }
 
 for (const [characterClass, features] of Object.entries(classFeatures)) {
-  const sourceBooks = variants.has(characterClass) || characterClass === 'Treinador' ? books.heroes : books.basic;
+  const sourceBooks = characterClass === 'Frade' ? books.gods :
+    variants.has(characterClass) || characterClass === 'Treinador' ? books.heroes : books.basic;
   for (const feature of features) {
     addAbility({ ...feature, category: 'Habilidade de classe', type: 'Classe', group: characterClass,
       requirements: `${feature.level}º nível de ${characterClass}`, source: sourceBooks, sourceBooks });

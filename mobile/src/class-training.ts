@@ -89,6 +89,11 @@ export const classTraining: Record<string, ClassTraining> = {
     options: ['Adestramento', 'Atletismo', 'Cavalgar', 'Cura', 'Diplomacia', 'Fortitude', 'Guerra',
       'Iniciativa', 'Intuição', 'Nobreza', 'Percepção', 'Religião'],
   },
+  Frade: {
+    required: ['Religião', 'Vontade'], count: 4,
+    options: ['Adestramento', 'Atuação', 'Conhecimento', 'Cura', 'Diplomacia', 'Fortitude', 'Guerra', 'Iniciativa',
+      'Intimidação', 'Intuição', 'Investigação', 'Misticismo', 'Ofício', 'Percepção', 'Nobreza'],
+  },
   Treinador: {
     required: ['Adestramento', 'Vontade'], count: 4,
     options: ['Atletismo', 'Cavalgar', 'Diplomacia', 'Guerra', 'Iniciativa', 'Intimidação', 'Intuição',

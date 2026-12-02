@@ -1,3 +1,4 @@
+import { deityGroups } from './character-options';
 import type { Attribute, Skill } from './skills';
 import { skills } from './skills';
 
@@ -16,6 +17,7 @@ export type PowerContext = {
   tormenta: number;
   deity?: string;
   race?: string;
+  duyshidakk?: boolean;
 };
 
 const attributeKeys: Record<string, Attribute> = { for: 'For', des: 'Des', con: 'Con', int: 'Int', sab: 'Sab', car: 'Car' };
@@ -39,6 +41,9 @@ function meets(condition: string, context: PowerContext): boolean {
     const choices = text.replace(/^treinado em /, '').split(/\s+ou\s+/);
     return choices.some(choice => choice.split(/\s+e\s+/).every(skill => meets(skill, context)));
   }
+  if (text === 'canalizar energia positiva ou negativa') {
+    return context.known.has('canalizar energia positiva') || context.known.has('canalizar energia negativa');
+  }
   if (text.includes(' ou ')) return text.split(/\s+ou\s+/).some(choice => meets(choice, context));
   const specialty = /^oficio\s*\(([^)]+)\)$/.exec(text);
   if (specialty) return (['Ofício', 'Ofício 2'] as Skill[]).some(skill =>
@@ -48,7 +53,8 @@ function meets(condition: string, context: PowerContext): boolean {
   const casting = /^lancar magias(?: de (\d+)\s*[º°o]?\s*circulo)?$/.exec(text);
   if (casting) return context.circle >= Number(casting[1] ?? 1);
   if (text === 'habilidade de classe magias') return context.known.has('magias');
-  if (text === 'devoto de um deus maior' || text === 'devoto de uma divindade') return !!context.deity;
+  if (text === 'devoto de um deus maior') return !!context.deity && deityGroups[0].names.includes(context.deity);
+  if (text === 'devoto de uma divindade') return !!context.deity;
   const worshipper = /^(?:devot[oa] de|druida de)\s+(.+)$/.exec(text);
   if (worshipper) return powerKey(context.deity ?? '') === worshipper[1] &&
     (!text.startsWith('druida') || !!context.classLevels.druida);

@@ -1,3 +1,4 @@
+import { devotionAlternative, isCollectiveDevotion } from './devotion-rules';
 import { classVariants, deityGroups } from './character-options';
 import { suraggelHeritages } from './suraggel-heritages';
 import type { RaceSelection } from './race-rules';
@@ -39,7 +40,7 @@ const devotees: Record<string, Devotees> = {
 
 const parents = Object.fromEntries(Object.entries(classVariants).map(([base, variant]) => [variant, base]));
 const openRace = ['Humano', 'Meio-Elfo', 'Meio-orc', 'Minauro', 'Moreau', 'Finntroll'];
-const druidDeities = ['Allihanna', 'Megalokk', 'Oceano'];
+const druidDeities = ['Aharadak', 'Allihanna', 'Megalokk', 'Oceano', 'Tenebra'];
 const majorDeities = new Set(deityGroups[0].names);
 const unrestrictedClass = ['Clérigo', 'Frade'];
 
@@ -48,6 +49,8 @@ export function deityEligible(deity: string, identity: {
 }) {
   const { race, raceSelection, characterClass, duyshidakk, blessedPatron } = identity;
   if (!race || !characterClass || characterClass === 'Usurpador') return false;
+  if (isCollectiveDevotion(deity)) return devotionAlternative(characterClass) === deity;
+  if (characterClass === 'Frade' && !majorDeities.has(deity)) return false;
   const baseClass = parents[characterClass] ?? characterClass;
   const [races = '', classes = ''] = devotees[deity] ?? [];
   const allowedClasses = classes.split(',');

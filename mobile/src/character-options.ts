@@ -41,6 +41,7 @@ export const characterOptions = {
   characterClass: [
     { source: '', names: Object.keys(classVariants) },
     { source: heroes, names: ['Treinador'] },
+    { source: gods, names: ['Frade'] },
     ...Object.entries(classVariants).map(([baseClass, variant]) => ({
       source: `Classe Variante de ${baseClass}`,
       names: [variant],

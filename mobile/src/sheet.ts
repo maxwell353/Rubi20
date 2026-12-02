@@ -72,9 +72,24 @@ export function abilityCost(entry: Entry): { hp: number; mp: number } | null {
   return { hp: Number(health), mp: Number(mana) };
 }
 
-export function spendAbility<T extends { hp: Resource; mp: Resource }>(combat: T, cost: { hp: number; mp: number }): T | null {
-  if ((cost.hp > 0 && combat.hp.current < cost.hp) || (cost.mp > 0 && combat.mp.current < cost.mp)) return null;
-  return { ...combat, hp: adjustResource(combat.hp, -cost.hp), mp: adjustResource(combat.mp, -cost.mp) };
+type CombatResources = { hp: Resource; mp: Resource; temporary?: Partial<Record<'hp' | 'mp' | 'defense', number>> };
+
+export function availableResource(combat: CombatResources, id: 'hp' | 'mp') {
+  return combat[id].current + (combat.temporary?.[id] ?? 0);
+}
+
+export function adjustCombatResource<T extends CombatResources>(combat: T, id: 'hp' | 'mp', amount: number): T {
+  const spent = Math.min(combat.temporary?.[id] ?? 0, Math.max(0, -amount));
+  return {
+    ...combat, [id]: adjustResource(combat[id], amount + spent),
+    ...(spent ? { temporary: { ...combat.temporary, [id]: combat.temporary![id]! - spent } } : {}),
+  };
+}
+
+export function spendAbility<T extends CombatResources>(combat: T, cost: { hp: number; mp: number }): T | null {
+  if ((cost.hp > 0 && availableResource(combat, 'hp') < cost.hp) ||
+    (cost.mp > 0 && availableResource(combat, 'mp') < cost.mp)) return null;
+  return adjustCombatResource(adjustCombatResource(combat, 'hp', -cost.hp), 'mp', -cost.mp);
 }
 
 export function attackTest(bonus: string | undefined) {

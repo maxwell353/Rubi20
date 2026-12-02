@@ -6,7 +6,12 @@ import { classProgression } from './class-details';
 import { classTraining } from './class-training';
 import { classFeatures } from './class-features';
 import { classPowers } from './class-powers';
-import { characterOptions, classVariants } from './character-options';
+import { clericalChannels, fradeGifts } from './frade';
+import { devotionAlternative, needsDevotion, pantheon } from './devotion-rules';
+import { deityEligible } from './deity-eligibility';
+import { deityDetails } from './deity-details';
+import type { Channel } from './frade';
+import { characterOptions, classVariants, deityGroups } from './character-options';
 import { choiceFromEntry, deityPowerSlots, divineLibrary, encyclopedicKnowledge, encyclopedicTrainingSlots, generalPowers, isTrainingBenefitSlot, nimbKnowledge, nimbTrainingOptions, nimbTrainingSlots, nobleEducation, trainingBenefitSlots, trainingOrBonus, withTrainingSpecialty } from './creation-powers';
 import type { PowerChoice, PowerSlot } from './creation-powers';
 import { powerKey, unmetPowerRequirements } from './power-requirements';
@@ -61,12 +66,12 @@ type ProgressionRow = {
 function getClassPowers(name: string) {
   const parent = baseClass(name);
   const books = classPowers[parent];
-  const powers = [...(books?.base ?? []), ...(books?.heroes ?? [])].map(power => {
+  const powers = [...(books?.base ?? []), ...(books?.heroes ?? []), ...(books?.gods ?? [])].map(power => {
     const entry = abilityCatalog.find(item => item.fields.type === 'Classe' && item.fields.group === parent && item.fields.name === power.name);
-    return entry ? choiceFromEntry(entry) : choiceFromEntry({
+    return entry && name !== 'Frade' ? choiceFromEntry(entry) : choiceFromEntry({
       id: `class-power:${parent}:${power.name}`,
       fields: { name: power.name, description: power.description, requirements: power.prerequisites ?? '',
-        category: 'Poder', type: 'Classe', group: parent, ...referenceAbilityCost(power.description) },
+        category: 'Poder', type: 'Classe', group: parent, ...(name === 'Frade' ? { source: 'Deuses de Arton · pp. 39–41' } : {}), ...referenceAbilityCost(power.description) },
     });
   });
   if (name === 'Ermitão') return powers.filter(power => !/forma selvagem/i.test(`${power.name} ${power.requirements ?? ''}`));
@@ -136,7 +141,7 @@ export function applyChoice(context: PowerContext, choice: PowerChoice) {
   if (choice.ability?.fields.type === 'Tormenta') context.tormenta++;
 }
 
-function levelFeatures(context: PowerContext, name: string, classLevel: number, summary: string) {
+function levelFeatures(context: PowerContext, name: string, classLevel: number, summary: string): Entry[] {
   context.classLevels[powerKey(name)] = classLevel;
   context.classLevels[powerKey(baseClass(name))] = classLevel;
   for (const match of summary.matchAll(/magias \((\d+)[º°] círculo\)/gi)) {
@@ -163,6 +168,7 @@ export function buildProgression(start: string, classes: Record<number, string>,
   const rows: ProgressionRow[] = [];
   const chosen: ProgressionChoice[] = [];
   const pickedNames = new Set(initialChoices.map(choice => powerKey(choice.name)));
+  const learnedSpells = new Set(initialChoices.flatMap(choice => choice.spell ? [powerKey(choice.spell.fields.name)] : []));
   let divinePowers = initialChoices.filter(choice => choice.ability?.fields.type === 'Concedido').length;
   const attributePowers = new Set(initialChoices.flatMap(choice =>
     choice.attributeIncrease ? [`${choice.attributeIncrease}:1`] : []));
@@ -170,12 +176,16 @@ export function buildProgression(start: string, classes: Record<number, string>,
   let priorComplete = true;
   let lineage: string | undefined;
   let patron: string | undefined;
+  let clericalChannel: Channel | undefined;
   let arcanePath: string | undefined;
   let blessedSuperior = false;
   const superiorCircles = new Set<number>();
   for (let current = 1; current <= level; current++) {
     const name = current === 1 ? start : classes[current];
-    if (!priorComplete || !name || !compatibleClasses(names).includes(name)) {
+    if (!priorComplete || !name || !compatibleClasses(names).includes(name) ||
+      (context.deity && needsDevotion(name) && !deityEligible(context.deity, {
+        race: context.race ?? 'Humano', characterClass: name, duyshidakk: context.duyshidakk,
+      }))) {
       rows.push({ level: current, name: priorComplete ? undefined : name, classLevel: 0, features: [], slots: [], complete: false });
       priorComplete = false;
       continue;
@@ -186,6 +196,44 @@ export function buildProgression(start: string, classes: Record<number, string>,
     const summary = classProgression[name][classLevel - 1];
     const features = levelFeatures(context, name, classLevel, summary);
     const choices: ClassSpellSlot[] = classLevelChoices(name, classLevel, summary);
+    const addDevotionBenefits = () => {
+      if (current > 1) choices.push(...deityPowerSlots(context.deity, name).slice(divinePowers));
+      if (!['Clérigo', 'Frade'].includes(name)) return;
+      const channels = clericalChannels(context.deity);
+      if (channels.length === 1) clericalChannel = channels[0];
+      if (clericalChannel || (name === 'Clérigo' && context.deity !== pantheon)) return;
+      choices.push({
+        id: 'level-' + current + '-energia',
+        label: 'Energia da devoção',
+        options: channels.map(channel => choiceFromEntry({
+          id: 'devoção-energia:' + channel, fields: {
+            name: 'Energia ' + channel.toLowerCase(),
+            description: 'Canaliza energia ' + channel.toLowerCase() + (context.deity === pantheon ? ' ao cultuar o Panteão.' : '.'),
+            category: 'Habilidade de classe', type: 'Classe', group: name, activation: 'Passiva',
+          },
+        })),
+      });
+    };
+    if (classLevel === 1 && needsDevotion(name)) {
+      if (!context.deity && current > 1) {
+        const alternative = devotionAlternative(name);
+        const deities = [...(alternative ? [alternative] : []), ...deityGroups.flatMap(group => group.names)]
+          .filter(deity => deityEligible(deity, { race: context.race ?? 'Humano', characterClass: name, duyshidakk: context.duyshidakk }));
+        choices.push({ id: 'level-' + current + '-devoção', label: 'Devoção de ' + name, options: deities.map(deity => ({
+          ...choiceFromEntry({ id: 'devoção:' + deity, fields: {
+            name: deity, description: [deityDetails[deity]?.description, deityDetails[deity]?.obligations].filter(Boolean).join('\n\n'),
+            category: 'Devoção', activation: 'Passiva',
+          } }), devotion: deity,
+        })) });
+      } else addDevotionBenefits();
+    }
+    if (name === 'Frade' && classLevel === 5 && clericalChannel) {
+      const gift = fradeGifts[clericalChannel];
+      features.push({ id: `frade-dadiva:${clericalChannel}`, fields: {
+        ...gift, category: 'Habilidade de classe', type: 'Classe', group: 'Frade', ...referenceAbilityCost(gift.description),
+      } });
+      context.known.add(powerKey(gift.name));
+    }
     if (name === 'Vassalo') {
       if (classLevel === 1) {
         const existingSmith = (['Ofício', 'Ofício 2'] as const).find(skill => powerKey(context.specialties.get(skill) ?? '') === 'armeiro');
@@ -211,7 +259,7 @@ export function buildProgression(start: string, classes: Record<number, string>,
       const maxCircle = Math.min(context.attributes.Sab, 1 + Math.floor(((context.classLevels.arcanista ?? 1) - 1) / 4), 5);
       for (let circle = 1; circle <= maxCircle; circle++) {
         if (superiorCircles.has(circle)) continue;
-        const options = divineSpellsOfCircle(circle).filter(option => !context.known.has(powerKey(option.name)))
+        const options = divineSpellsOfCircle(circle).filter(option => !learnedSpells.has(powerKey(option.name)))
           .map(spell => learnedClassSpell(spell, 'Arcanista'));
         if (options.length) choices.push({ label: `Magia de ${circle}º círculo · Herança Superior`, options });
         superiorCircles.add(circle);
@@ -221,10 +269,6 @@ export function buildProgression(start: string, classes: Record<number, string>,
     if (name === 'Arcanista' && classLevel === 2 && lineage === 'Abençoada' && patron) {
       const gifts = patronGifts(patron);
       if (gifts.length) choices.push({ label: 'Poder concedido da linhagem · aprovação do mestre', options: gifts });
-    }
-    if (current > 1 && classLevel === 1 && features.some(entry => ['Devoto Fiel', 'Abençoado'].includes(entry.fields.name))) {
-      const divine = deityPowerSlots(context.deity, name);
-      choices.push(...divine.slice(divinePowers));
     }
     const slots: ProgressionSlot[] = [];
     let classSpellSlotsAdded = false;
@@ -248,8 +292,20 @@ export function buildProgression(start: string, classes: Record<number, string>,
       const candidates = id.includes(':nimb-treino:') ? nimbTrainingOptions(id, context.trained) :
         typeof slot.options === 'function' ? slot.options() : slot.options;
       const options = candidates
+        .filter(option => !option.spell || !learnedSpells.has(powerKey(option.spell.fields.name)))
         .filter(option => !isTrainingBenefitSlot(id) || !option.training || !context.trained.has(option.training))
-        .map(option => lineageUpgrade(option, name === 'Arcanista' ? lineage : undefined));
+        .map(option => {
+          if (option.name === 'Canalizar Energia Positiva/Negativa' && name === 'Clérigo' && clericalChannel) {
+            const powerName = 'Canalizar Energia ' + clericalChannel;
+            const description = clericalChannel === 'Positiva'
+              ? 'Ação padrão e PM à escolha. Em alcance curto, por PM gasto, cure 1d6 PV de criaturas vivas ou cause 1d6 de luz a mortos-vivos. Vontade (CD Sab) reduz o dano à metade.'
+              : 'Ação padrão e PM à escolha. Em alcance curto, por PM gasto, cause 1d6 de trevas a criaturas vivas ou cure 1d6 PV de mortos-vivos. Vontade (CD Sab) reduz o dano à metade.';
+            return { ...option, name: powerName, description, ability: option.ability && {
+              ...option.ability, fields: { ...option.ability.fields, name: powerName, description, ...referenceAbilityCost(description) },
+            } };
+          }
+          return lineageUpgrade(option, name === 'Arcanista' ? lineage : undefined);
+        });
       const unavailable: Record<string, string> = {};
       for (const option of options) {
         const repeatable = /(?:pode|podem) escolher (?:este|esse) poder (?:quantas vezes|varias vezes|mais de uma vez)/.test(powerKey(option.description));
@@ -257,7 +313,7 @@ export function buildProgression(start: string, classes: Record<number, string>,
         const unmet = unmetPowerRequirements(option.requirements, option.lineageGift ?
           { ...requirementContext, deity: patron } : requirementContext);
         if (option.attributeIncrease && attributePowers.has(attributeKey)) unavailable[option.id] = 'Este atributo já foi aumentado neste patamar.';
-        else if (!option.attributeIncrease && !option.training && !option.skillBonus && !option.spell?.fields.castingClass && !option.school && !repeatable &&
+        else if (!option.attributeIncrease && !option.training && !option.skillBonus && !option.spell && !option.school && !repeatable &&
           (pickedNames.has(powerKey(option.name)) || context.known.has(powerKey(option.name)))) unavailable[option.id] = 'Poder já recebido.';
         else if (option.training && !option.lineage && context.trained.has(option.training)) unavailable[option.id] = 'Perícia já treinada.';
         else if (option.proficiency && context.proficiency.has(option.proficiency)) unavailable[option.id] = 'Proficiência já recebida.';
@@ -267,6 +323,12 @@ export function buildProgression(start: string, classes: Record<number, string>,
       const picked = selected ? withTrainingSpecialty(selected, trainingSpecialties[id]) : undefined;
       if (picked) {
         chosen.push(picked);
+        if (picked.spell) learnedSpells.add(powerKey(picked.spell.fields.name));
+        if (picked.devotion) {
+          context.deity = picked.devotion;
+          addDevotionBenefits();
+        }
+        if (picked.id.startsWith('devoção-energia:')) clericalChannel = picked.id.split(':')[1] as Channel;
         pickedNames.add(powerKey(picked.name));
         if (picked.attributeIncrease) attributePowers.add(`${picked.attributeIncrease}:${patamar(current)}`);
         if (picked.ability?.fields.type === 'Concedido' && !picked.lineageGift) divinePowers++;
@@ -293,9 +355,22 @@ export function buildProgression(start: string, classes: Record<number, string>,
           })) });
         }
         applyChoice(context, picked);
+        if (picked.name.startsWith('Canalizar Energia ')) context.known.add('canalizar energia');
         if (picked.name === encyclopedicKnowledge) choices.push(...encyclopedicTrainingSlots(id));
         if (picked.name === nimbKnowledge) choices.push(...nimbTrainingSlots(id, context.trained));
         if (picked.name === divineLibrary) choices.push(...trainingBenefitSlots(id, divineLibrary, patamar(current)));
+        if (picked.name === 'Teologia Aplicada') {
+          const theologicalSkills = () => skills.filter(skill =>
+            !chosen.some(choice => choice.id === 'frade-teologia:' + skill)).map(skill => choiceFromEntry({
+            id: 'frade-teologia:' + skill, fields: {
+              name: 'Teologia Aplicada · ' + skill, description: 'Em um teste dessa perícia que não seja ataque, gaste 1 PM para rolar novamente usando Religião.',
+              category: 'Habilidade de classe', type: 'Classe', group: 'Frade', mana: '1', activation: 'Ativa',
+            },
+          }));
+          for (const number of [1, 2]) choices.push({
+            id: id + ':teologia:' + number, label: 'Teologia Aplicada · Perícia ' + number, options: theologicalSkills,
+          });
+        }
         if (picked.name === nobleEducation) {
           const nobleSkills = [...classTraining.Nobre.required, ...classTraining.Nobre.options, 'Ofício 2' as const];
           choices.push(...trainingBenefitSlots(id, nobleEducation, 2, nobleSkills));
@@ -308,8 +383,8 @@ export function buildProgression(start: string, classes: Record<number, string>,
       }
       slots.push({ ...slot, id, options, chosen: picked, unavailable });
     }
-    priorComplete = slots.every(slot => !!slot.chosen || (isTrainingBenefitSlot(slot.id) && slot.options.length === 0));
+    priorComplete = slots.every(slot => !!slot.chosen || ((isTrainingBenefitSlot(slot.id) || slot.id.includes(':teologia:')) && slot.options.length === 0));
     rows.push({ level: current, name, classLevel, summary, features, slots, complete: priorComplete });
   }
-  return { rows, names, chosen, attributes: context.attributes, complete: rows.every(row => row.complete) };
+  return { rows, names, chosen, deity: context.deity, attributes: context.attributes, complete: rows.every(row => row.complete) };
 }

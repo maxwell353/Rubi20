@@ -1,7 +1,10 @@
 // Resumos das habilidades de progressão do Livro Básico e de Heróis de Arton.
 type ClassFeature = { level: number; name: string; description: string };
 
+import { fradeFeatures } from './frade';
+
 export const classFeatures: Record<string, ClassFeature[]> = {
+  Frade: fradeFeatures,
   "Arcanista": [
     {
       level: 1, name: "Caminho do Arcanista",

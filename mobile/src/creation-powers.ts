@@ -1,3 +1,4 @@
+import { isCollectiveDevotion } from './devotion-rules';
 import { abilityCatalog } from './abilityCatalog';
 import { classFeatures } from './class-features';
 import { deityGroups } from './character-options';
@@ -27,6 +28,7 @@ export type PowerChoice = {
   schoolClass?: string;
   lineage?: string;
   patron?: string;
+  devotion?: string;
   lineageGift?: boolean;
   fixedAttributeBonus?: { attribute: keyof SkillProfile['attributes']; amount: number };
   charismaSkill?: Skill;
@@ -246,17 +248,23 @@ export function automaticRaceTraining(race?: string): Skill[] {
 const divineClasses = ['Clérigo', 'Druida', 'Ermitão', 'Paladino', 'Santo', 'Frade'];
 
 export function deityPowerSlots(deity: string | undefined, characterClass: string | undefined): PowerSlot[] {
-  if (!deity || !characterClass || characterClass === 'Usurpador') return [];
+  if (!deity || isCollectiveDevotion(deity) || !characterClass || characterClass === 'Usurpador') return [];
   const divine = divineClasses.includes(characterClass);
   const options = (deityDetails[deity]?.powers ?? []).filter(name => {
     if (name === 'Dom da Imortalidade') return ['Paladino', 'Santo'].includes(characterClass);
-    if (name === 'Dom da Ressurreição') return characterClass === 'Clérigo';
+    if (name === 'Dom da Ressurreição') return ['Clérigo', 'Frade'].includes(characterClass);
     if (name === 'Exaltar Honra') return divine;
     if (name === 'Teurgista Místico') return classFeatures[characterClass]?.some(feature => feature.name === 'Magias');
     return true;
   }).flatMap(name => {
     const entry = abilityCatalog.find(power => power.fields.type === 'Concedido' && power.fields.name === name);
-    return entry ? [choiceFromEntry(entry)] : [];
+    if (!entry) return [];
+    if (name === 'Dom da Ressurreição' && characterClass === 'Frade') return [choiceFromEntry({
+      ...entry, fields: { ...entry.fields, description: entry.fields.description.replace(
+        'Apenas clérigos podem escolher este poder.', 'Clérigos e frades de Thyatis podem escolher este poder.'),
+      },
+    })];
+    return [choiceFromEntry(entry)];
   });
   const major = deityGroups[0].names.includes(deity);
   const count = Math.min(options.length, divine && major ? 2 : 1);

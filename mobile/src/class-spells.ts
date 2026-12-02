@@ -1,5 +1,6 @@
 import { spellChoice } from './creation-powers';
 import type { PowerChoice } from './creation-powers';
+import { powerKey } from './power-requirements';
 import { spellCatalog } from './spellCatalog';
 
 type Caster = { type: 'Arcana' | 'Divina'; attribute: string; schools?: number };
@@ -8,7 +9,7 @@ const divine: Caster = { type: 'Divina', attribute: 'Sab' };
 const bard: Caster = { type: 'Arcana', attribute: 'Car', schools: 3 };
 const druid: Caster = { ...divine, schools: 3 };
 const casters: Record<string, Caster> = {
-  Arcanista: arcane, Necromante: arcane, Clérigo: divine,
+  Arcanista: arcane, Necromante: arcane, Clérigo: divine, Frade: divine,
   Bardo: bard, Magimarcialista: bard, Druida: druid, Ermitão: druid,
 };
 
@@ -63,7 +64,6 @@ export function classSpellChoices(name: string, level: number, path: string | un
         const selected = selectedSchools();
         if (caster.schools && selected.size < caster.schools) return [];
         const learned = chosen.filter(choice => choice.spell?.fields.castingClass === name).map(choice => choice.spell!);
-        const known = new Set(learned.map(spell => spell.fields.name));
         const missingNecromancy = Math.ceil((learned.length + total - i) / 2) -
           learned.filter(spell => spell.fields.school === 'Necromancia').length;
         const divineLimit = lineage === 'Abençoada' ? superior ? 5 : improved ? 3 : 1 : 0;
@@ -71,7 +71,8 @@ export function classSpellChoices(name: string, level: number, path: string | un
         for (const spell of spellCatalog) {
           const { category, school, circle, name: title } = spell.fields;
           const rank = Number.parseInt(circle, 10);
-          if (known.has(title) || unique.has(title) || rank > maxCircle || (exactCircle && rank !== exactCircle)) continue;
+          const key = powerKey(title);
+          if (unique.has(key) || rank > maxCircle || (exactCircle && rank !== exactCircle)) continue;
           if (caster.schools && !selected.has(school)) continue;
           if (name === 'Necromante' && (school === 'Encantamento' ||
             (missingNecromancy >= total - i && school !== 'Necromancia'))) continue;
@@ -79,7 +80,7 @@ export function classSpellChoices(name: string, level: number, path: string | un
           const blessedSpell = name === 'Arcanista' && category === 'Divina' && rank <= divineLimit;
           if (category !== 'Universal' && category !== caster.type && !divineNecromancy && !blessedSpell) continue;
           const attribute = name === 'Arcanista' && path === 'Feiticeiro' ? 'Car' : caster.attribute;
-          unique.set(title, learnedClassSpell(spellChoice(spell, attribute), name));
+          unique.set(key, learnedClassSpell(spellChoice(spell, attribute), name));
         }
         return [...unique.values()];
       },

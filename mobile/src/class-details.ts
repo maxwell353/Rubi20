@@ -1,5 +1,8 @@
+import { fradeProgression } from './frade';
+
 // Progressão de Tormenta20 — Jogo do Ano e Heróis de Arton (v1.1).
 export const classProgression: Record<string, string[]> = {
+  Frade: fradeProgression,
   "Arcanista": [
     "Caminho do arcanista, magias (1º círculo)", "Poder de arcanista", "Poder de arcanista", "Poder de arcanista",
     "Magias (2º círculo), poder de arcanista", "Poder de arcanista", "Poder de arcanista", "Poder de arcanista",
