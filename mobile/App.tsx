@@ -5,7 +5,7 @@ import { getDocumentAsync } from 'expo-document-picker';
 import { launchImageLibraryAsync } from 'expo-image-picker';
 import { isAvailableAsync as isSharingAvailable, shareAsync } from 'expo-sharing';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import {
   AccessibilityInfo, Alert, Animated, BackHandler, Image, Modal, Platform, Pressable, ScrollView, Share, StyleSheet,
   Text, TextInput, View,
@@ -34,8 +34,8 @@ import { originBenefits } from './src/origin-benefits';
 import { originDetails } from './src/origin-details';
 import { duendeGiftGroups, emptyRaceSelection, racialEffects, racialGroups, rollDuende } from './src/race-rules';
 import type { RaceSelection } from './src/race-rules';
-import { abilityCost, adjustCombatResource, adjustResource, attackTest, availableResource, catalog, conditions, dice, fields, infoFields, isList, resourceDefinitions, roll, sections, spendAbility } from './src/sheet';
-import type { Entry, ListSection, Section } from './src/sheet';
+import { abilityCost, adjustCombatResource, adjustResource, attackTest, availableResource, catalog, conditions, criticalDamage, criticalProfile, dice, fields, formatNaturalRoll, infoFields, isCriticalHit, isList, resourceDefinitions, roll, sections, spendAbility } from './src/sheet';
+import type { Entry, ListSection, Resource, Section } from './src/sheet';
 import { attributes, craftSpecialties, defaultProfile, isCraft, signed, sizes, skillRestrictions, skills, skillTotal } from './src/skills';
 import type { Attribute, Skill, SkillPart, SkillProfile, SkillValue } from './src/skills';
 import { skillHelp } from './src/skillHelp';
@@ -56,9 +56,12 @@ import { attackAverage, attackText, creatureAttributes, damageTypes, diceAverage
   threatAbilityRange, threatActions, threatND, threatRoles, threatSkill, threatSkills, threatStats, threatSuggestions, threatTier,
   threatTiers, threatTypes, treasureLevels } from './src/threatGenerator';
 import { threatTable } from './src/threatTable';
-import { campaignFavoritesKey, campaignId, campaignKey, copyCampaign, createCampaign, documentLabels,
-  encounterAttackRolls, encounterUnit, readCampaigns, uniqueById } from './src/campaigns';
+import { campaignCombatHistory, campaignFavoritesKey, campaignId, campaignKey, copyCampaign, createCampaign, documentLabels,
+  encounterAttackRolls, encounterEquipment, encounterPowerRules, encounterUnit, isWeaponReference, readCampaigns,
+  recordCampaignCombatChanges, recordEncounterAction, serializeCampaigns, uniqueById } from './src/campaigns';
 import type { Campaign, CampaignAdventure, CampaignDocument, CampaignIdentity, CampaignLoot, CampaignNote, CampaignNpc, EncounterUnit } from './src/campaigns';
+import { campaignModels, divineFavor, divinePointRules, instantiateCampaignModel, warDecisions } from './src/campaignModels';
+import type { CampaignChapter } from './src/campaignModels';
 import { describeSpecific, generateItem, masterItems, masterItemTypes, masterSpecificItems,
   rewardLevels, rollTreasures, treasureChallenge } from './src/masterLoot';
 import type { LootResult, TreasureMultiplier } from './src/masterLoot';
@@ -154,6 +157,42 @@ function Field({ label, value, onChange, multiline = false, autoFocus = false }:
   return <View style={s.field}><Text style={s.label}>{label}</Text>
     <TextInput accessibilityLabel={label} style={[s.input, multiline && s.multiline]} value={value ?? ''}
       placeholderTextColor={colors.muted} onChangeText={onChange} multiline={multiline} autoFocus={autoFocus} selectTextOnFocus={autoFocus} />
+  </View>;
+}
+
+function ResourceBar({ resource, label, color, change }: {
+  resource: Resource; label: string; color: string; change: (delta: number) => void | Promise<boolean>;
+}) {
+  const [amount, setAmount] = useState<string>();
+  const lock = useRef(false);
+  const [busy, setBusy] = useState(false);
+  const number = amount === undefined ? 1 : Number(amount);
+  const valid = amount === undefined || (/^\d+$/.test(amount) && Number.isSafeInteger(number) && number > 0);
+  const progress = resource.max ? Math.max(0, Math.min(1, resource.current / resource.max)) : 0;
+  async function apply(sign: -1 | 1) {
+    if (lock.current || !valid) return;
+    lock.current = true;
+    setBusy(true);
+    try {
+      if (await change(sign * number) !== false) setAmount(undefined);
+    } finally {
+      lock.current = false;
+      setBusy(false);
+    }
+  }
+  return <View style={s.resourceRow}>
+    <Action icon="remove" label={`Subtrair ${label}`} disabled={!valid || busy} onPress={() => void apply(-1)} />
+    <View style={s.grow}>
+      <Pressable accessibilityRole="button" accessibilityLabel={`Ajustar ${label}, ${resource.current} de ${resource.max}`}
+        onPress={() => setAmount(previous => previous === undefined ? '' : undefined)}>
+        <Text style={s.label}>{resource.current} / {resource.max} {label}</Text>
+        <View style={s.track}><View style={[s.trackFill, { width: `${progress * 100}%`, backgroundColor: color }]} /></View>
+      </Pressable>
+      {amount !== undefined && <TextInput accessibilityLabel={`Quantidade de ${label}`} keyboardType="number-pad" autoFocus
+        style={s.input} placeholder="Quantidade para + ou −" placeholderTextColor={colors.muted}
+        value={amount} onChangeText={setAmount} />}
+    </View>
+    <Action icon="add" label={`Somar ${label}`} disabled={!valid || busy} onPress={() => void apply(1)} />
   </View>;
 }
 
@@ -283,25 +322,26 @@ function DeityDetails({ name }: { name: string }) {
   </>;
 }
 
-function RubiDialog({ title, summary, close, confirm }: {
-  title: string; summary: string; close: () => void; confirm?: () => void;
+function RubiDialog({ title, summary, close, confirm, error, pending }: {
+  title: string; summary: string; close: () => void; confirm?: () => void; error?: string; pending?: boolean;
 }) {
   return <Modal transparent visible animationType="fade" onRequestClose={close}>
     <SafeAreaView style={s.helpOverlay}>
       <Pressable accessible={false} importantForAccessibility="no" style={StyleSheet.absoluteFill} onPress={close} />
-      <View style={s.helpDialog} accessibilityViewIsModal>
+      <View style={[s.helpDialog, !!confirm && s.confirmDialog]} accessibilityViewIsModal>
         <View style={s.helpHeading}>
           <View style={s.helpEmblem}><Ionicons name={confirm ? 'trash-outline' : 'book-outline'} size={22} color={colors.accent} /></View>
           <Text accessibilityRole="header" style={[s.overlayTitle, s.grow]}>{title}</Text>
           <Action icon="close" label={confirm ? 'Cancelar exclusão' : 'Fechar ajuda'} onPress={close} />
         </View>
         <ScrollView style={s.helpScroll}><Text style={s.helpSummary}>{summary}</Text></ScrollView>
+        {!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
         {confirm ? <View style={s.dialogActions}>
           <Pressable accessibilityRole="button" style={[s.primary, s.grow, s.dialogCancel]} onPress={close}>
             <Text style={s.label}>Cancelar</Text>
           </Pressable>
-          <Pressable accessibilityRole="button" style={[s.primary, s.grow, s.dialogDelete]} onPress={confirm}>
-            <Text style={s.dialogDeleteText}>Excluir</Text>
+          <Pressable accessibilityRole="button" disabled={pending} style={[s.primary, s.grow, s.dialogDelete, pending && s.disabled]} onPress={confirm}>
+            <Text style={s.dialogDeleteText}>{pending ? 'Excluindo…' : 'Excluir'}</Text>
           </Pressable>
         </View> : <Pressable accessibilityRole="button" style={s.primary} onPress={close}>
           <Text style={s.primaryText}>Entendi</Text>
@@ -1120,6 +1160,37 @@ function ThreatDice({ label, expression }: { label: string; expression: string }
       {!!result && <Text accessibilityLiveRegion="polite" style={s.gold}>{result}</Text>}
     </View>
     <Action icon="dice-outline" label={`Rolar ${label}`} onPress={() => setResult(roll(expression) ?? 'Expressão de dados inválida.')} />
+  </View>;
+}
+
+function AttackRollPanel({ test, damage, critical, margin, multiplier }: {
+  test: string; damage: string; critical: string; margin: number; multiplier: number;
+}) {
+  const [attack, setAttack] = useState<{ natural: number; attempt: number }>();
+  const [hitConfirmed, setHitConfirmed] = useState(false);
+  const natural = attack?.natural;
+  const bonus = Number(test.slice(4));
+  const threat = natural !== undefined && natural !== 1 && natural >= margin;
+  const isCritical = isCriticalHit(natural, margin, hitConfirmed);
+  const expression = isCritical ? critical : damage;
+  return <View style={s.field}>
+    {!!damage && <Text style={s.caption}>Margem de ameaça {margin === 20 ? '20' : `${margin}–20`} · Crítico ×{multiplier}</Text>}
+    <View style={s.inline}>
+      <View style={s.grow}>
+        <Text style={s.caption}>Ataque · {test}</Text>
+        {natural !== undefined && <Text accessibilityLiveRegion="polite" style={s.gold}>
+          {formatNaturalRoll(natural, bonus)}{isCritical ? ' · Crítico' : natural === 1 ? ' · Falha automática' : threat ? ' · Ameaça de crítico' : ''}
+        </Text>}
+      </View>
+      <Action icon="dice-outline" label="Rolar ataque" disabled={!test} onPress={() => {
+        const natural = 1 + Math.floor(Math.random() * 20);
+        setAttack(previous => ({ natural, attempt: (previous?.attempt ?? 0) + 1 }));
+        setHitConfirmed(false);
+      }} />
+    </View>
+    {threat && natural !== 20 && <Chip label="Confirmar acerto contra a Defesa" active={hitConfirmed}
+      onPress={() => setHitConfirmed(value => !value)} />}
+    {!!expression && <ThreatDice key={`${attack?.attempt}:${expression}`} label={isCritical ? 'Dano crítico' : 'Dano'} expression={expression} />}
   </View>;
 }
 
@@ -2932,8 +3003,8 @@ function CharacterSheet({ character, setSheet, close, edit, advance }: {
   function changeResource(id: 'hp' | 'mp', amount: number) {
     setSheet(previous => {
       const current = resolveCombat(previous.combat, combatDefaults(previous));
-      if (id === 'mp' && availableResource(current, 'mp') + amount < 0) return previous;
-      return { ...previous, combat: adjustCombatResource(current, id, amount) };
+      const delta = id === 'mp' ? Math.max(-availableResource(current, 'mp'), amount) : amount;
+      return { ...previous, combat: adjustCombatResource(current, id, delta) };
     });
   }
 
@@ -3072,20 +3143,13 @@ function CharacterSheet({ character, setSheet, close, edit, advance }: {
             <TemporaryCombatField label="Defesa temporária" value={combat.temporary?.defense}
               onChange={value => setTemporaryCombat('defense', value)} />
           </View>
-          {resourceDefinitions.map(({ id, name: resourceName, label, color }) => {
-            const resource = combat[id];
-            const progress = resource.max ? Math.max(0, resource.current / resource.max) : 0;
-            return <View style={s.resourceRow} key={id}>
-              <Action icon="remove" label={'Reduzir ' + resourceName} onPress={() => changeResource(id, -1)} />
-              <View style={s.grow}>
-                <Text style={s.label}>{resource.current} / {resource.max} {label}</Text>
-                <View style={s.track}><View style={[s.trackFill, { width: (progress * 100) + '%', backgroundColor: color }]} /></View>
-              </View>
-              <Action icon="add" label={'Aumentar ' + resourceName} onPress={() => changeResource(id, 1)} />
-              <TemporaryCombatField label={label + ' temporários'} value={combat.temporary?.[id]}
-                onChange={value => setTemporaryCombat(id, value)} />
-            </View>;
-          })}
+          {Object.values(combat.manual ?? {}).some(Boolean) && <Text style={s.caption}>A ficha tem valores de combate ajustados manualmente.</Text>}
+          {resourceDefinitions.map(({ id, label, color }) => <View key={id} style={s.inline}>
+            <View style={s.grow}><ResourceBar resource={combat[id]} label={label} color={color}
+              change={amount => changeResource(id, amount)} /></View>
+            <TemporaryCombatField label={label + ' temporários'} value={combat.temporary?.[id]}
+              onChange={value => setTemporaryCombat(id, value)} />
+          </View>)}
           {!!combat.speed && <Text style={s.caption}>Deslocamento {combat.speed}</Text>}
         </View>
         <View style={s.card}>
@@ -3229,7 +3293,7 @@ function CharacterSheet({ character, setSheet, close, edit, advance }: {
           {(list === 'inventory' ? inventoryFilters : abilityFilters).map(filter =>
             <Chip key={filter} label={filter} active={entryFilter === filter} onPress={() => setEntryFilter(filter)} />)}
         </View>}
-        {visibleEntries.map(entry => <View style={s.row} key={entry.id}>
+        {visibleEntries.map(entry => <View style={list === 'attacks' ? s.card : s.row} key={entry.id}>
           <Pressable style={s.grow} accessibilityRole="button" onPress={() => list === 'spells' || list === 'abilities' ? setCatalogItem(entry) :
             setDraft({ section: list, id: entry.id, values: entry.fields })}>
             <Text style={s.cardTitle}>{entry.fields.name}</Text>
@@ -3238,10 +3302,13 @@ function CharacterSheet({ character, setSheet, close, edit, advance }: {
               entry.fields.mana && `${entry.fields.mana} PM`, entry.fields.health && `${entry.fields.health} PV`, entry.fields.bonus && `Ataque ${entry.fields.bonus}`, entry.fields.damage, entry.fields.critical,
               entry.fields.equipped === 'true' && 'Equipado', entry.fields.effect || entry.fields.description].filter(Boolean).join(' · ')}</Text>
           </Pressable>
-          {list === 'attacks' && <Action icon="flash-outline" label={`Rolar ataque de ${entry.fields.name}`}
-            onPress={() => rollDice(`Ataque · ${entry.fields.name}`, attackTest(entry.fields.bonus))} />}
-          {list === 'attacks' && entry.fields.damage && <Action icon="dice-outline" label={`Rolar dano de ${entry.fields.name}`}
-            onPress={() => rollDice(entry.fields.name, entry.fields.damage)} />}
+          {list === 'attacks' && (() => {
+            const test = attackTest(entry.fields.bonus);
+            const damage = entry.fields.damage || '';
+            const { margin, multiplier } = criticalProfile(entry.fields.critical);
+            return <AttackRollPanel key={`${test}:${damage}:${margin}:${multiplier}`} test={test} damage={damage}
+              critical={criticalDamage(damage, multiplier)} margin={margin} multiplier={multiplier} />;
+          })()}
           {list === 'inventory' && <Action icon={entry.fields.equipped === 'true' ? 'checkmark-circle' : 'ellipse-outline'}
             label={entry.fields.equipped === 'true' ? 'Desequipar item' : 'Equipar item'} onPress={() => updateEntries(list, items => items.map(item =>
               item.id === entry.id ? { ...item, fields: { ...item.fields, equipped: String(item.fields.equipped !== 'true') } } : item))} />}
@@ -3482,28 +3549,97 @@ const campaignPanels = [
 type CampaignPage = (typeof campaignTabs)[number]['id'] | (typeof campaignPanels)[number]['id'];
 type CampaignChange = (update: (campaign: Campaign) => Campaign) => Promise<boolean>;
 
+function isLadyAlyssa(creature: Creature) {
+  return /^lady alyssa(?:\s*\(|$)/i.test(creature.name.trim());
+}
+
+function equipmentKey(name: string) {
+  return simplify(name.replace(/\s*(?:x\s*\d+|\(\d+\))$/i, '').trim());
+}
+
+function CampaignEquipmentLookup({ creature, close }: { creature: Creature; close: () => void }) {
+  const references = creature.abilities.filter(isWeaponReference);
+  const bowSource = isLadyAlyssa(creature) && !references.length ?
+    bestiary.find(item => item.id === 'ref-2001b41b66ccabdd71') : undefined;
+  const equipmentReferences = bowSource?.abilities.filter(isWeaponReference) ?? references;
+  const source = (bowSource ?? creature).references?.map(referenceLabel).join(' · ');
+  const names = encounterEquipment(creature);
+  const orphanReferences = equipmentReferences.filter(reference =>
+    !names.some(name => equipmentKey(name).startsWith(equipmentKey(reference.name))));
+  return <Overlay title={`Itens de ${creature.name}`} close={close}>
+    {names.map(name => {
+      const key = equipmentKey(name);
+      const fitted = key.endsWith(' sob medida');
+      const base = fitted ? key.slice(0, -' sob medida'.length) : key;
+      const item = catalog.inventory?.find(entry => equipmentKey(entry.fields.name) === base)?.fields;
+      const reference = equipmentReferences.find(power => key.startsWith(equipmentKey(power.name)));
+      const tollon = key.includes('madeira tollon');
+      const alyssaCollar = isLadyAlyssa(creature) && key === 'colar de teletransporte';
+      const description = alyssaCollar ?
+        'Hermann Von Krauser controla este colar e pode usá-lo para transportar Alyssa. Na fuga em Warton, ela entra nas sombras e desaparece por efeito do item. Se for redimida e recrutada, ela pode destruí-lo para impedir que Krauser a leve de volta.' :
+        reference?.effect || item?.description;
+      const itemSource = alyssaCollar ? 'Guerra Artoniana · páginas 40 e 109 do PDF' :
+        reference ? source : item?.descriptionSource || item?.source || source;
+      const stats = item && [item.category, item.grip, item.range, item.damage && `Dano ${item.damage}`,
+        item.critical && `Crítico ${item.critical}`, item.defense && `Defesa ${item.defense}`,
+        item.penalty && `Penalidade ${fitted ? Number(item.penalty) + 2 : item.penalty}`].filter(Boolean).join(' · ');
+      return <View key={name} style={s.card}>
+        <Text style={s.cardTitle}>{name}</Text>
+        {!!stats && <Text style={s.gold}>{stats}</Text>}
+        {!!description && <Text selectable style={s.helpSummary}>{description}</Text>}
+        {fitted && <Text style={s.caption}>Sob medida reduz a penalidade de armadura em 2 para o usuário escolhido. Para os demais, vale a melhoria Ajustada.</Text>}
+        {tollon && <Text style={s.caption}>Madeira Tollon conta como mágica para redução de dano. Habilidades ativadas ao atacar ou agredir custam 1 PM a menos.</Text>}
+        {!item && !description && <Text style={s.caption}>A ficha lista este item sem detalhar seu efeito ou forma de uso.</Text>}
+        {!!itemSource && <Text style={s.caption}>{itemSource}</Text>}
+      </View>;
+    })}
+    {!!orphanReferences.length && <View style={s.card}>
+      <Text style={s.cardTitle}>Detalhes da referência</Text>
+      {orphanReferences.map((item, index) => <ThreatPowerDetails key={index} item={item} />)}
+      {!!source && <Text style={s.caption}>{source}</Text>}
+    </View>}
+  </Overlay>;
+}
+
 function CampaignPowerUse({ power, unit, spend, close }: {
   power: ThreatPower; unit: EncounterUnit; spend: (cost: number) => Promise<boolean>; close: () => void;
 }) {
   const [paid, setPaid] = useState(false);
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
-  const cost = power.mana ?? 0;
+  const [conditionMet, setConditionMet] = useState(false);
+  const [manualMana, setManualMana] = useState('');
+  const [modifiedDice, setModifiedDice] = useState('');
+  const rules = encounterPowerRules(power);
+  const cost = rules.mana ?? Number(manualMana);
+  const validCost = rules.mana !== undefined || /^\d{0,5}$/.test(manualMana);
+  const ready = validCost && cost <= unit.mp.current && (!rules.conditional || conditionMet);
   return <Overlay title={power.name} close={() => { if (!lock.current) close(); }}>
     <View style={s.card}>
       <Text style={s.label}>{unit.creature.name}</Text>
       <ThreatPowerDetails item={{ ...power, rolls: paid ? power.rolls : undefined }} />
-      <Text style={s.caption}>Custo · {cost} PM · Disponível · {unit.mp.current} PM</Text>
+      {!!rules.action && !power.action && <Text style={s.gold}>{rules.action}</Text>}
+      {rules.mana !== undefined && power.mana === undefined && <Text style={s.gold}>Custo · {rules.mana} PM</Text>}
+      {rules.mana === undefined && !paid && <Field label="PM aplicáveis conforme a ficha" value={manualMana} onChange={setManualMana} />}
+      <Text style={s.caption}>Disponível · {unit.mp.current} PM</Text>
       {paid ? <Text style={s.gold}>Uso registrado.</Text> : <>
+        {rules.conditional && <>
+          <Text style={s.caption}>Confira o gatilho, o limite de uso e a recarga descritos na ficha.</Text>
+          <Chip label="Condição atendida" active={conditionMet} onPress={() => setConditionMet(!conditionMet)} />
+        </>}
         {cost > unit.mp.current && <Text style={s.error}>PM insuficientes.</Text>}
-        <Pressable accessibilityRole="button" disabled={busy || cost > unit.mp.current}
-          style={[s.primary, (busy || cost > unit.mp.current) && s.disabled]} onPress={async () => {
-            if (lock.current || paid) return;
+        <Pressable accessibilityRole="button" disabled={busy || !ready}
+          style={[s.primary, (busy || !ready) && s.disabled]} onPress={async () => {
+            if (lock.current || paid || !ready) return;
             lock.current = true;
             setBusy(true);
             try { if (await spend(cost)) setPaid(true); }
             finally { lock.current = false; setBusy(false); }
           }}><Text style={s.primaryText}>Confirmar uso</Text></Pressable>
+      </>}
+      {paid && rules.modifiesRoll && !power.rolls?.length && <>
+        <Field label="Dados ajustados (ex. 2d8+6)" value={modifiedDice} onChange={setModifiedDice} />
+        {!!modifiedDice.trim() && <ThreatDice label="Rolagem ajustada" expression={modifiedDice} />}
       </>}
     </View>
   </Overlay>;
@@ -3511,30 +3647,41 @@ function CampaignPowerUse({ power, unit, spend, close }: {
 
 function CampaignCombat({ campaign, change }: { campaign: Campaign; change: CampaignChange }) {
   const [picker, setPicker] = useState(false);
+  const [lastAdded, setLastAdded] = useState<string>();
+  const pickerSession = useRef(0);
   const [query, setQuery] = useState('');
   const [expanded, setExpanded] = useState<string>();
   const [casting, setCasting] = useState<{ id: string; power: ThreatPower; spell: boolean }>();
   const [resources, setResources] = useState<{ id: string; hp: string; mp: string }>();
-  const creatures = [...campaign.monsters, ...campaign.npcs.flatMap(npc => npc.creature ? [npc.creature] : [])];
+  const [equipmentUnit, setEquipmentUnit] = useState<string>();
+  const creatures = uniqueById([...campaign.monsters, ...campaign.npcs.flatMap(npc => npc.creature ? [npc.creature] : [])])
+    .filter(creature => !creature.summaryOnly && !creature.referenceStats);
   const actor = campaign.encounter.find(unit => unit.id === casting?.id);
+  const equipment = campaign.encounter.find(unit => unit.id === equipmentUnit)?.creature;
+  const castingRules = casting ? encounterPowerRules(casting.power) : undefined;
   const compendium = casting?.spell && casting.power.source ?
     catalog.spells?.find(item => item.fields.name === casting.power.name && item.fields.source === casting.power.source) : undefined;
 
   function updateUnit(id: string, update: (unit: EncounterUnit) => EncounterUnit) {
     return change(current => ({ ...current, encounter: current.encounter.map(unit => unit.id === id ? update(unit) : unit) }));
   }
-  async function spend(id: string, cost: number) {
+  async function spend(id: string, cost: number, action: string) {
     let applied = false;
     const saved = await updateUnit(id, unit => {
       const next = spendAbility(unit, { hp: 0, mp: cost });
       applied = !!next;
-      return next ?? unit;
+      return next ? recordEncounterAction(next, action) : unit;
     });
     return saved && applied;
   }
 
   return <>
-    <Pressable accessibilityRole="button" style={s.primary} onPress={() => { setQuery(''); setPicker(true); }}>
+    <Pressable accessibilityRole="button" style={s.primary} onPress={() => {
+      pickerSession.current += 1;
+      setLastAdded(undefined);
+      setQuery('');
+      setPicker(true);
+    }}>
       <Text style={s.primaryText}>Adicionar ao combate</Text>
     </Pressable>
     {!campaign.encounter.length && <Text style={s.empty}>Adicione monstros ou NPCs desta campanha para acompanhar o encontro.</Text>}
@@ -3553,21 +3700,13 @@ function CampaignCombat({ campaign, change }: { campaign: Campaign; change: Camp
             void change(current => ({ ...current, encounter: current.encounter.filter(item => item.id !== unit.id) }));
           }} />
         </View>
-        {resourceDefinitions.map(({ id, label, color }) => <View key={id} style={s.resourceRow}>
-          <Action icon="remove" label={`Reduzir ${label} de ${title}`} onPress={() => {
-            void updateUnit(unit.id, current => ({ ...current, [id]: { ...current[id], current: Math.max(0, current[id].current - 1) } }));
-          }} />
-          <View style={s.grow}>
-            <Text style={s.label}>{unit[id].current} / {unit[id].max} {label}</Text>
-            <View style={s.track}><View style={[s.trackFill, {
-              width: `${unit[id].max ? 100 * unit[id].current / unit[id].max : 0}%`, backgroundColor: color,
-            }]} /></View>
-          </View>
-          <Action icon="add" label={`Aumentar ${label} de ${title}`} onPress={() => {
-            void updateUnit(unit.id, current => ({ ...current, [id]: adjustResource(current[id], 1) }));
-          }} />
-        </View>)}
-        <Chip label={expanded === unit.id ? 'Ocultar ações' : 'Ver ataques, habilidades e magias'}
+        {resourceDefinitions.map(({ id, label, color }) =>
+          <ResourceBar key={id} resource={unit[id]} label={label} color={color} change={amount =>
+            updateUnit(unit.id, current => {
+              const resource = adjustResource(current[id], amount);
+              return { ...current, [id]: { ...resource, current: Math.max(0, resource.current) } };
+            })} />)}
+        <Chip label={expanded === unit.id ? 'Ocultar ficha de combate' : 'Ver ficha de combate'}
           onPress={() => setExpanded(expanded === unit.id ? undefined : unit.id)} />
         <Chip label="Ajustar PV e PM" onPress={() => setResources({ id: unit.id, hp: String(unit.hp.current), mp: String(unit.mp.current) })} />
         {expanded === unit.id && <>
@@ -3577,24 +3716,34 @@ function CampaignCombat({ campaign, change }: { campaign: Campaign; change: Camp
             const rolls = encounterAttackRolls(creature, i);
             return <View key={i} style={s.field}>
               <Text selectable style={s.label}>{attack}</Text>
-              {rolls && <><ThreatDice label="Ataque" expression={rolls.test} /><ThreatDice label="Dano" expression={rolls.damage} /></>}
+              {rolls.map((profile, index) => <AttackRollPanel key={index} {...profile} />)}
               <ThreatEffects effects={details?.conditions} />
             </View>;
           })}
           {[
-            { label: 'Habilidades', entries: creature.abilities, spell: false },
+            { label: 'Habilidades', entries: creature.abilities.filter(power => !isWeaponReference(power)), spell: false },
             { label: 'Magias', entries: creature.spells ?? [], spell: true },
-          ].map(group => group.entries.length > 0 && <View key={group.label} style={s.field}>
+          ].map(group => <Fragment key={group.label}>
+          {group.spell && !!creature.equipment && <View style={s.field}>
+            <Text style={s.cardTitle}>Itens carregados</Text>
+            <Text selectable style={s.caption}>{encounterEquipment(creature).join(' · ')}</Text>
+            <Chip label="Consultar itens" onPress={() => setEquipmentUnit(unit.id)} />
+          </View>}
+          {group.entries.length > 0 && <View style={s.field}>
             <Text style={s.cardTitle}>{group.label}</Text>
-            {group.entries.map((power, i) => <View key={i} style={s.inline}>
+            {group.entries.map((power, i) => {
+              const rules = encounterPowerRules(power);
+              return <View key={i} style={s.inline}>
               <View style={s.grow}>
                 <Text style={s.label}>{power.name || 'Habilidade'}</Text>
-                <Text style={s.caption}>{[power.action, power.mana === undefined ? '' : `${power.mana} PM`].filter(Boolean).join(' · ')}</Text>
+                <Text style={s.caption}>{[rules.action, rules.mana === undefined ? '' : `${rules.mana} PM`,
+                  rules.conditional ? 'Condicional' : ''].filter(Boolean).join(' · ')}</Text>
               </View>
-              <Chip label={power.action === 'Passiva' || (creature.references?.length && power.mana === undefined) ? 'Consultar' : 'Usar'}
+              <Chip label={rules.consultOnly || (!group.spell && isLadyAlyssa(creature)) ? 'Consultar' : 'Usar'}
                 onPress={() => setCasting({ id: unit.id, power, spell: group.spell })} />
-            </View>)}
-          </View>)}
+            </View>; })}
+          </View>}
+          </Fragment>)}
         </>}
       </View>;
     })}
@@ -3617,24 +3766,34 @@ function CampaignCombat({ campaign, change }: { campaign: Campaign; change: Camp
       <Field label="Buscar monstro ou NPC da campanha" value={query} onChange={setQuery} />
       {!creatures.length && <Text style={s.empty}>Cadastre uma ameaça em Monstros ou NPCs na Home da campanha.</Text>}
       {creatures.filter(creature => simplify(creature.name).includes(simplify(query.trim()))).map(creature =>
-        <Pressable key={creature.id} accessibilityRole="button" style={s.row} onPress={() => {
-          const unit = encounterUnit(creature, campaignId());
-          void change(current => ({ ...current, encounter: [...current.encounter, unit] }));
-        }}>
-          <Text style={[s.label, s.grow]}>{creature.name} · {creature.hp} PV</Text>
-          <Ionicons name="add-circle-outline" size={22} color={colors.accent} />
-        </Pressable>)}
+        <View key={creature.id}>
+          <Pressable accessibilityRole="button" accessibilityLabel={`Adicionar ${creature.name} ao combate`} style={s.row}
+            onPress={async () => {
+              const session = pickerSession.current;
+              const unit = encounterUnit(creature, campaignId());
+              if (await change(current => ({ ...current, encounter: [...current.encounter, unit] })) &&
+                session === pickerSession.current) setLastAdded(creature.id);
+            }}>
+            <Text style={[s.label, s.grow]}>{creature.name} · {creature.hp} PV</Text>
+            <Ionicons name="add-circle-outline" size={22} color={colors.accent} />
+          </Pressable>
+          {lastAdded === creature.id && <Text accessibilityLiveRegion="polite" style={s.gold}>
+            Adicionado ao combate · {campaign.encounter.filter(unit => unit.creature.id === creature.id).length} no encontro
+          </Text>}
+        </View>)}
       {!!campaign.encounter.length && <Chip label={`Concluir · ${campaign.encounter.length} no combate`} onPress={() => setPicker(false)} />}
     </Overlay>}
-    {actor && casting && (casting.power.action === 'Passiva' ||
-      (actor.creature.references?.length && casting.power.mana === undefined) ? <Overlay title={casting.power.name} close={() => setCasting(undefined)}>
+    {equipment && <CampaignEquipmentLookup creature={equipment} close={() => setEquipmentUnit(undefined)} />}
+    {actor && casting && (castingRules?.consultOnly || (!casting.spell && isLadyAlyssa(actor.creature)) ?
+      <Overlay title={casting.power.name} close={() => setCasting(undefined)}>
       <View style={s.card}><ThreatPowerDetails item={casting.power} /></View>
-    </Overlay> : compendium ? <SpellCast spell={{ ...compendium, fields: { ...compendium.fields,
+    </Overlay> : compendium && !castingRules?.conditional ? <SpellCast spell={{ ...compendium, fields: { ...compendium.fields,
         mana: String(casting.power.mana ?? 0), description: casting.power.effect, enhancements: casting.power.improvements ?? compendium.fields.enhancements } }}
       level={Math.min(20, Math.max(1, Math.floor(threatND(actor.creature.challenge) || 1)))}
       mana={actor.mp.current} partners={[]} equipment={[]} close={() => setCasting(undefined)}
-      extraRolls={casting.power.rolls} confirm={cost => spend(actor.id, cost)} /> :
-      <CampaignPowerUse power={casting.power} unit={actor} spend={cost => spend(actor.id, cost)} close={() => setCasting(undefined)} />)}
+      extraRolls={casting.power.rolls} confirm={cost => spend(actor.id, cost, casting.power.name)} /> :
+      <CampaignPowerUse power={casting.power} unit={actor}
+        spend={cost => spend(actor.id, cost, casting.power.name)} close={() => setCasting(undefined)} />)}
   </>;
 }
 
@@ -3850,11 +4009,17 @@ function CampaignGenerator({ kind, loot, change }: {
   </>;
 }
 
+function campaignPageLabel([first, last]: [number, number?]) {
+  return last && last !== first ? `PDF · p. ${first}–${last}` : `PDF · p. ${first}`;
+}
+
 function CampaignDesk({ campaign, all, bestiaryEntries, change, close, edit }: {
   campaign: Campaign; all: Campaign[]; bestiaryEntries: Creature[];
   change: CampaignChange; close: () => void; edit: () => void;
 }) {
   const [page, setPage] = useState<CampaignPage>('home');
+  const [historyLimit, setHistoryLimit] = useState(0);
+  const combatHistory = historyLimit ? campaignCombatHistory(campaign) : [];
   const [query, setQuery] = useState('');
   const [limit, setLimit] = useState(40);
   const [monsterPicker, setMonsterPicker] = useState(false);
@@ -3862,8 +4027,13 @@ function CampaignDesk({ campaign, all, bestiaryEntries, change, close, edit }: {
   const [monsterLimit, setMonsterLimit] = useState(bestiaryPageSize);
   const [selectedMonster, setSelectedMonster] = useState<Creature>();
   const [npcDraft, setNpcDraft] = useState<typeof emptyNpcDraft & { id?: string }>();
-  const [npcWizard, setNpcWizard] = useState(false);
+  const [threatWizard, setThreatWizard] = useState<'monster' | 'npc'>();
   const [selectedNpc, setSelectedNpc] = useState<CampaignNpc>();
+  const [rosterMonsterQuery, setRosterMonsterQuery] = useState('');
+  const [rosterNpcQuery, setRosterNpcQuery] = useState('');
+  const [rosterRemoval, setRosterRemoval] = useState<{ kind: 'monsters' | 'npcs'; id: string; name: string }>();
+  const rosterWrite = useRef(false);
+  const [chapter, setChapter] = useState<CampaignChapter>();
   const [fileBusy, setFileBusy] = useState(false);
   const fileLock = useRef(false);
   const npcLock = useRef(false);
@@ -3873,11 +4043,12 @@ function CampaignDesk({ campaign, all, bestiaryEntries, change, close, edit }: {
     !item.summaryOnly && !item.referenceStats && (page !== 'npcs' || item.category === 'NPCs') &&
     simplify(item.name).includes(simplify(monsterQuery.trim()))) : [];
   const npcs = uniqueById(all.flatMap(item => item.npcs));
-  const documents = uniqueById(all.flatMap(item => item.documents));
+  const documents = uniqueById([...all.flatMap(item => item.documents), ...campaign.documents]);
+  const model = campaignModels.find(item => item.id === campaign.modelId);
   const active = [...campaignTabs, ...campaignPanels].find(item => item.id === page);
   const search = simplify(query.trim());
   const matches = (text: string) => simplify(text).includes(search);
-  const results = [
+  const results: { id: string; name: string; kind: string; added: boolean; add: () => void; action?: string }[] = [
     ...sources.filter(item => matches(item.name)).map(item => {
       const npc = item.category === 'NPCs';
       return { id: `bestiary-${item.id}`, name: item.name, kind: npc ? 'NPC · Bestiário' : 'Monstro · Bestiário',
@@ -3890,8 +4061,16 @@ function CampaignDesk({ campaign, all, bestiaryEntries, change, close, edit }: {
     ...documents.filter(item => matches(item.name)).map(item => ({ id: `doc-${item.id}`, name: item.name,
       kind: documentLabels[item.kind], added: campaign.documents.some(document => document.id === item.id),
       add: () => void change(current => ({ ...current, documents: uniqueById([...current.documents, item]) })) })),
+    ...(model?.chapters ?? []).filter(item => matches(`${item.name} ${item.scenes.map(([title]) => title).join(' ')}`))
+      .map(item => ({ id: `chapter-${item.id}`, name: item.name, kind: 'Roteiro', added: false,
+        add: () => setChapter(item), action: 'Abrir' })),
   ];
   const pageDocuments = campaign.documents.filter(item => page === 'maps' ? item.kind === 'map' : item.kind !== 'map');
+  const rosterMonsters = campaign.monsters.filter(item => simplify(item.name).includes(simplify(rosterMonsterQuery.trim())));
+  const rosterNpcs = campaign.npcs.filter(item => simplify(item.name).includes(simplify(rosterNpcQuery.trim())));
+  const chapterCreatures = chapter && model ? campaign.monsters.filter(creature =>
+    creature.references?.some(reference => reference.book === model.book && reference.page !== undefined &&
+      reference.page >= (chapter.statPage ?? chapter.pages[0]) && reference.page <= chapter.pages[1])) : [];
 
   useEffect(() => {
     const handler = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -3911,7 +4090,34 @@ function CampaignDesk({ campaign, all, bestiaryEntries, change, close, edit }: {
     void change(current => ({ ...current, npcs: uniqueById([...current.npcs, npc]) }));
   }
 
-  async function addPdf(kind: CampaignDocument['kind']) {
+  async function removeFromRoster() {
+    if (!rosterRemoval || rosterWrite.current) return;
+    rosterWrite.current = true;
+    try {
+      const { kind, id } = rosterRemoval;
+      if (await change(current => {
+        const monsters = kind === 'monsters' ? current.monsters.filter(item => item.id !== id) : current.monsters;
+        const npcs = kind === 'npcs' ? current.npcs.filter(item => item.id !== id) : current.npcs;
+        const creatureId = kind === 'monsters' ? id : current.npcs.find(item => item.id === id)?.creature?.id;
+        const remains = monsters.some(item => item.id === creatureId) || npcs.some(item => item.creature?.id === creatureId);
+        const encounter = creatureId && !remains ? current.encounter.filter(unit => unit.creature.id !== creatureId) : current.encounter;
+        return { ...current, monsters, npcs, encounter };
+      })) setRosterRemoval(undefined);
+    } finally { rosterWrite.current = false; }
+  }
+
+  async function enterNpcCombat(creature: Creature) {
+    if (rosterWrite.current) return;
+    rosterWrite.current = true;
+    try {
+      if (await change(current => ({ ...current, encounter: [...current.encounter, encounterUnit(creature, campaignId())] }))) {
+        setSelectedNpc(undefined);
+        setPage('combat');
+      }
+    } finally { rosterWrite.current = false; }
+  }
+
+  async function addPdf(kind: CampaignDocument['kind'], reference?: CampaignDocument) {
     if (fileLock.current) return;
     fileLock.current = true; setFileBusy(true);
     let file: File | undefined;
@@ -3928,7 +4134,11 @@ function CampaignDesk({ campaign, all, bestiaryEntries, change, close, edit }: {
       file = new File(Paths.document, `rubi20-mestre-${id}.pdf`);
       await new File(asset.uri).copy(file);
       const document = { id, name, file: file.name, kind };
-      if (await change(current => ({ ...current, documents: [...current.documents, document] }))) file = undefined;
+      if (await change(current => ({
+        ...current,
+        documents: reference?.sourceFile ? current.documents.map(item => item.sourceFile === reference.sourceFile ?
+          { ...item, file: document.file } : item) : [...current.documents, document],
+      }))) file = undefined;
     } catch {
       Alert.alert('Não foi possível importar o PDF', 'Verifique se o arquivo está disponível no aparelho.');
     } finally {
@@ -3939,7 +4149,16 @@ function CampaignDesk({ campaign, all, bestiaryEntries, change, close, edit }: {
 
   async function openPdf(document: CampaignDocument) {
     try {
-      const file = new File(Paths.document, document.file);
+      const filename = document.file || campaign.documents.find(item =>
+        document.sourceFile && item.sourceFile === document.sourceFile && item.file)?.file;
+      if (!filename && document.sourceFile) {
+        Alert.alert('Vincular PDF da referência', `Selecione ${document.sourceFile} para abrir as referências desta campanha.`, [
+          { text: 'Cancelar', style: 'cancel' }, { text: 'Selecionar PDF', onPress: () => void addPdf(document.kind, document) },
+        ]);
+        return;
+      }
+      if (!filename) throw new Error('Arquivo indisponível');
+      const file = new File(Paths.document, filename);
       if (!file.exists || !await isSharingAvailable()) throw new Error('Visualizador indisponível');
       await shareAsync(file.uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf', dialogTitle: document.name });
     } catch {
@@ -3959,7 +4178,7 @@ function CampaignDesk({ campaign, all, bestiaryEntries, change, close, edit }: {
       size: 'Médio', role: 'Especial', challenge: '—', hp: Number(hp), mana: Number(mp), defense: Number(defense), initiative: '—',
       perception: '—', saves: ['—', '—', '—'], difficulty: 0, speed: '—',
       attributes: ['—', '—', '—', '—', '—', '—'], attacks: [], abilities: [], skills: '—', treasure: '—' };
-    const npc = { id, name: creature.name, description: creature.description, creature };
+    const npc = { ...campaign.npcs.find(item => item.id === id), id, name: creature.name, description: creature.description, creature };
     npcLock.current = true;
     try {
       if (await change(current => ({ ...current, npcs: uniqueById([...current.npcs, npc]) }))) {
@@ -3973,12 +4192,11 @@ function CampaignDesk({ campaign, all, bestiaryEntries, change, close, edit }: {
       <Action icon="arrow-back" label={page === 'home' ? 'Voltar às campanhas' : 'Voltar à Home da campanha'}
         onPress={() => page === 'home' ? close() : setPage('home')} />
       <Text accessibilityRole="header" numberOfLines={1} style={s.title}>{page === 'home' ? campaign.name : active?.title}</Text>
-      {page === 'monsters' && <Action icon="add" label="Adicionar do Bestiário" onPress={() => { setMonsterQuery(''); setMonsterPicker(true); }} />}
-      {page === 'maps' && <Action icon="add" label="Importar mapa PDF" disabled={fileBusy} onPress={() => void addPdf('map')} />}
+      {page === 'combat' && <Action icon="time-outline" label="Histórico do combate" onPress={() => setHistoryLimit(30)} />}
     </View>
     <ScrollView key={page} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
       {page === 'home' && <>
-        <View style={s.hero}>
+        <View style={[s.hero, s.campaignHero]}>
           {campaign.photo ? <CharacterPortrait key={campaign.photo} uri={portraitUri(campaign.photo)} label="Foto da campanha" /> :
             <Ionicons name="map-outline" size={32} color={colors.accent} />}
           <View style={[s.heroText, s.characterHeroText]}>
@@ -3995,7 +4213,19 @@ function CampaignDesk({ campaign, all, bestiaryEntries, change, close, edit }: {
       </>}
       {page === 'combat' && <CampaignCombat campaign={campaign} change={change} />}
       {page === 'notes' && <CampaignNotes notes={campaign.notes} change={change} />}
-      {page === 'adventure' && <CampaignAdventurePlan adventure={campaign.adventure} change={change} />}
+      {page === 'adventure' && <>
+        {model && [...new Set(model.chapters.map(item => item.group))].map(group => <View key={group} style={s.card}>
+          <Text style={s.cardTitle}>{group}</Text>
+          {model.chapters.filter(item => item.group === group).map(item => <Pressable key={item.id} style={s.row}
+            accessibilityRole="button" onPress={() => setChapter(item)}>
+            <View style={s.grow}><Text style={s.label}>{item.name}</Text>
+              <Text style={s.caption}>{item.level ? `Nível ${item.level} · ` : ''}{campaignPageLabel(item.pages)}</Text></View>
+            <Ionicons name={campaign.completedChapters?.includes(item.id) ? 'checkmark-circle' : 'chevron-forward-outline'}
+              size={21} color={colors.accent} />
+          </Pressable>)}
+        </View>)}
+        <CampaignAdventurePlan adventure={campaign.adventure} change={change} />
+      </>}
       {(page === 'magic' || page === 'superior' || page === 'rewards') &&
         <CampaignGenerator key={page} kind={page} loot={campaign.loot ?? []} change={change} />}
       {page === 'search' && <>
@@ -4003,28 +4233,41 @@ function CampaignDesk({ campaign, all, bestiaryEntries, change, close, edit }: {
         {!search ? <Text style={s.empty}>Busque ameaças do Bestiário, NPCs, mapas, livros e outros PDFs já cadastrados no aparelho.</Text> :
           results.slice(0, limit).map(item => <View key={item.id} style={s.row}>
             <View style={s.grow}><Text style={s.cardTitle}>{item.name}</Text><Text style={s.caption}>{item.kind}</Text></View>
-            {item.added ? <Text style={s.caption}>Na campanha</Text> : <Chip label="Adicionar" onPress={item.add} />}
+            {item.added ? <Text style={s.caption}>Na campanha</Text> : <Chip label={item.action ?? 'Adicionar'} onPress={item.add} />}
           </View>)}
         {!!search && !results.length && <Text style={s.empty}>Nenhum resultado.</Text>}
         {!!search && results.length > limit && <Chip label="Mostrar mais resultados" onPress={() => setLimit(limit + 40)} />}
       </>}
       {page === 'monsters' && <>
-        <Chip label="Adicionar do Bestiário" onPress={() => { setMonsterQuery(''); setMonsterPicker(true); }} />
-        {!campaign.monsters.length && <Text style={s.empty}>Nenhum monstro selecionado para esta campanha.</Text>}
-        {campaign.monsters.map(item => <Pressable key={item.id} accessibilityRole="button" style={s.card} onPress={() => setSelectedMonster(item)}>
-          <Text style={s.cardTitle}>{item.name}</Text><Text style={s.caption}>{item.type} · ND {item.challenge} · {item.hp} PV</Text>
-        </Pressable>)}
+        <View style={s.wrap}>
+          <Chip label="Criar com Gerador de Ameaças" onPress={() => setThreatWizard('monster')} />
+          <Chip label="Adicionar do Bestiário" onPress={() => { setMonsterQuery(''); setMonsterLimit(bestiaryPageSize); setMonsterPicker(true); }} />
+        </View>
+        <Field label="Buscar monstro pelo nome" value={rosterMonsterQuery} onChange={setRosterMonsterQuery} />
+        {!rosterMonsters.length && <Text style={s.empty}>{rosterMonsterQuery.trim() ? 'Nenhum monstro encontrado.' : 'Nenhum monstro nesta campanha.'}</Text>}
+        {rosterMonsters.map(item => <View key={item.id} style={[s.card, s.inline]}>
+          <Pressable style={s.grow} accessibilityRole="button" onPress={() => setSelectedMonster(item)}>
+            <Text style={s.cardTitle}>{item.name}</Text><Text style={s.caption}>{item.type} · ND {item.challenge} · {item.hp} PV</Text>
+          </Pressable>
+          <Action icon="trash-outline" label={`Remover monstro ${item.name} da campanha`}
+            onPress={() => setRosterRemoval({ kind: 'monsters', id: item.id, name: item.name })} />
+        </View>)}
       </>}
       {page === 'npcs' && <>
         <View style={s.wrap}>
           <Chip label="Adicionar do Bestiário" onPress={() => { setMonsterQuery(''); setMonsterLimit(bestiaryPageSize); setMonsterPicker(true); }} />
           <Chip label="Criar NPC simples" onPress={() => setNpcDraft(emptyNpcDraft)} />
-          <Chip label="Criar com Gerador de Ameaças" onPress={() => setNpcWizard(true)} />
+          <Chip label="Criar com Gerador de Ameaças" onPress={() => setThreatWizard('npc')} />
         </View>
-        {!campaign.npcs.length && <Text style={s.empty}>Nenhum NPC nesta campanha.</Text>}
-        {campaign.npcs.map(item => <Pressable key={item.id} accessibilityRole="button" style={s.card} onPress={() => setSelectedNpc(item)}>
-          <Text style={s.cardTitle}>{item.name}</Text><Text style={s.caption} numberOfLines={2}>{item.description}</Text>
-        </Pressable>)}
+        <Field label="Buscar NPC pelo nome" value={rosterNpcQuery} onChange={setRosterNpcQuery} />
+        {!rosterNpcs.length && <Text style={s.empty}>{rosterNpcQuery.trim() ? 'Nenhum NPC encontrado.' : 'Nenhum NPC nesta campanha.'}</Text>}
+        {rosterNpcs.map(item => <View key={item.id} style={[s.card, s.inline]}>
+          <Pressable style={s.grow} accessibilityRole="button" onPress={() => setSelectedNpc(item)}>
+            <Text style={s.cardTitle}>{item.name}</Text><Text style={s.caption} numberOfLines={2}>{item.description}</Text>
+          </Pressable>
+          <Action icon="trash-outline" label={`Remover NPC ${item.name} da campanha`}
+            onPress={() => setRosterRemoval({ kind: 'npcs', id: item.id, name: item.name })} />
+        </View>)}
       </>}
       {(page === 'maps' || page === 'library') && <>
         <View style={s.wrap}>
@@ -4038,12 +4281,71 @@ function CampaignDesk({ campaign, all, bestiaryEntries, change, close, edit }: {
         {pageDocuments.map(document => <Pressable key={document.id} accessibilityRole="button" style={s.row} onPress={() => void openPdf(document)}>
           <Ionicons name="document-text-outline" size={22} color={colors.accent} />
           <View style={s.grow}><Text style={s.cardTitle}>{document.name}</Text>
-            <Text style={s.caption}>{documentLabels[document.kind]} · PDF</Text></View>
+            <Text style={s.caption}>{document.pages ? campaignPageLabel(document.pages) : `${documentLabels[document.kind]} · PDF`}
+              {document.sourceFile && !document.file ? ' · Vincular PDF' : ''}</Text></View>
           <Ionicons name="open-outline" size={20} color={colors.accent} />
         </Pressable>)}
       </>}
     </ScrollView>
     <BottomMenu items={campaignTabs} selected={campaignPanels.some(item => item.id === page) ? 'home' : page} navigate={setPage} />
+    {!!historyLimit && <Overlay title="Histórico do combate" close={() => setHistoryLimit(0)}>
+      {!combatHistory.length && <Text style={s.empty}>As alterações do combate aparecerão aqui.</Text>}
+      {combatHistory.slice(0, historyLimit).map(event => <View key={event.id} style={s.card}>
+        <Text selectable style={s.label}>{event.text}</Text>
+        {event.at !== undefined && <Text style={s.caption}>{new Date(event.at).toLocaleString('pt-BR')}</Text>}
+      </View>)}
+      {combatHistory.length > historyLimit && <Chip label="Mostrar mais" onPress={() => setHistoryLimit(historyLimit + 30)} />}
+    </Overlay>}
+    {chapter && model && !selectedMonster && <Overlay title={chapter.name} close={() => setChapter(undefined)}>
+      <View style={s.card}>
+        <Text style={s.gold}>{chapter.level ? `Nível ${chapter.level} · ` : ''}{campaignPageLabel(chapter.pages)}</Text>
+        <Text selectable style={s.helpSummary}>{chapter.summary}</Text>
+        <Chip label="Abrir PDF da campanha" onPress={() => {
+          const document = campaign.documents.find(item => item.kind === 'book' && item.sourceFile === model.sourceFile);
+          if (document) void openPdf(document);
+        }} />
+      </View>
+      <View style={s.card}>
+        <Text style={s.cardTitle}>Cenas e referências</Text>
+        {chapter.scenes.map(([title, pageNumber]) => <View key={`${pageNumber}:${title}`} style={s.row}>
+          <Text style={[s.label, s.grow]}>{title}</Text><Text style={s.caption}>p. {pageNumber}</Text>
+        </View>)}
+        {!!chapter.map && <Text style={s.caption}>Mapa · p. {chapter.map}</Text>}
+        {!!chapter.statPage && <Text style={s.caption}>Fichas · a partir da p. {chapter.statPage}</Text>}
+      </View>
+      {model.id === 'libertacao-de-valkaria' && !!divineFavor[chapter.id] && <View style={s.card}>
+        <Text style={s.cardTitle}>Agrado aos deuses</Text>
+        <Text selectable style={s.helpSummary}>{divineFavor[chapter.id]}</Text>
+      </View>}
+      {model.id === 'libertacao-de-valkaria' && chapter.id === '52' && <View style={s.card}>
+        <Text style={s.cardTitle}>Pontos Divinos e equilíbrio</Text>
+        {divinePointRules.map(rule => <Text selectable key={rule} style={s.helpSummary}>{rule}</Text>)}
+      </View>}
+      {model.id === 'guerra-artoniana' && !!warDecisions[chapter.id] && <View style={s.card}>
+        <Text style={s.cardTitle}>Decisões e consequências</Text>
+        <Text selectable style={s.helpSummary}>{warDecisions[chapter.id]}</Text>
+      </View>}
+      {!!chapterCreatures.length && <View style={s.card}>
+        <Text style={s.cardTitle}>Criaturas e NPCs com ficha</Text>
+        {chapterCreatures.map(creature => <View key={creature.id} style={s.row}>
+          <Pressable accessibilityRole="button" style={s.grow} onPress={() => setSelectedMonster(creature)}>
+            <Text style={s.label}>{creature.name}</Text><Text style={s.caption}>ND {creature.challenge}</Text>
+          </Pressable>
+          {!creature.referenceStats && <Chip label="Pôr em combate" onPress={() => {
+            void change(current => ({ ...current, encounter: [...current.encounter, encounterUnit(creature, campaignId())] })).then(saved => {
+              if (saved) { setChapter(undefined); setPage('combat'); }
+            });
+          }} />}
+        </View>)}
+      </View>}
+      <Chip label={campaign.completedChapters?.includes(chapter.id) ? 'Reabrir capítulo' : 'Marcar como concluído'} onPress={() => {
+        void change(current => {
+          const previous = current.completedChapters ?? [];
+          return { ...current, completedChapters: previous.includes(chapter.id) ?
+            previous.filter(id => id !== chapter.id) : [...previous, chapter.id] };
+        });
+      }} />
+    </Overlay>}
     {monsterPicker && <Overlay title="Adicionar do Bestiário" close={() => setMonsterPicker(false)}>
       <Field label="Buscar por nome" value={monsterQuery} onChange={value => { setMonsterQuery(value); setMonsterLimit(bestiaryPageSize); }} />
       {matchingMonsters.slice(0, monsterLimit).map(item => <View key={item.id} style={s.row}>
@@ -4065,24 +4367,40 @@ function CampaignDesk({ campaign, all, bestiaryEntries, change, close, edit }: {
         <Text style={s.primaryText}>Salvar NPC</Text>
       </Pressable>
     </Overlay>}
-    {npcWizard && <ThreatWizard categories={['NPC', 'Outro']} close={() => setNpcWizard(false)} save={async creature => {
+    {threatWizard && <ThreatWizard
+      categories={threatWizard === 'npc' ? ['NPC', 'Outro'] :
+        [...new Set(bestiaryEntries.filter(item => item.category !== 'NPCs').map(item => item.category))]}
+      close={() => setThreatWizard(undefined)} save={async creature => {
+      if (threatWizard === 'monster') {
+        const saved = await change(current => ({ ...current, monsters: uniqueById([...current.monsters, creature]) }));
+        if (saved) { setThreatWizard(undefined); setSelectedMonster(creature); }
+        return saved;
+      }
       const npc = { id: creature.id, name: creature.name, description: creature.description, creature };
       const saved = await change(current => ({ ...current, npcs: [...current.npcs, npc] }));
-      if (saved) { setNpcWizard(false); setSelectedNpc(npc); }
+      if (saved) { setThreatWizard(undefined); setSelectedNpc(npc); }
       return saved;
     }} />}
     {selectedMonster && <Overlay title={selectedMonster.name} close={() => setSelectedMonster(undefined)}>
       <CampaignCreatureDetails creature={selectedMonster} />
     </Overlay>}
     {selectedNpc && !npcDraft && <Overlay title={selectedNpc.name} close={() => setSelectedNpc(undefined)}>
+      {!!selectedNpc.pages && <Text style={s.caption}>{campaignPageLabel(selectedNpc.pages)}</Text>}
+      {!!selectedNpc.pages && !!selectedNpc.creature && <Text selectable style={s.helpSummary}>{selectedNpc.description}</Text>}
       {selectedNpc.creature ? <CampaignCreatureDetails creature={selectedNpc.creature} /> :
         <Text selectable style={s.helpSummary}>{selectedNpc.description}</Text>}
-      {selectedNpc.creature?.challenge === '—' && <Chip label="Editar NPC" onPress={() => {
-        const creature = selectedNpc.creature!;
-        setNpcDraft({ id: selectedNpc.id, name: creature.name, description: creature.description, hp: String(creature.hp),
-          mp: String(creature.mana ?? 0), defense: String(creature.defense) });
+      {selectedNpc.creature && !selectedNpc.creature.summaryOnly && !selectedNpc.creature.referenceStats &&
+        <Chip label="Adicionar ao combate" onPress={() => { if (selectedNpc.creature) void enterNpcCombat(selectedNpc.creature); }} />}
+      {(!selectedNpc.creature || selectedNpc.creature.challenge === '—') && <Chip
+        label={selectedNpc.creature ? 'Editar NPC' : 'Configurar para combate'} onPress={() => {
+        const creature = selectedNpc.creature;
+        setNpcDraft({ id: selectedNpc.id, name: selectedNpc.name, description: selectedNpc.description,
+          hp: creature ? String(creature.hp) : '', mp: String(creature?.mana ?? 0), defense: creature ? String(creature.defense) : '' });
       }} />}
     </Overlay>}
+    {rosterRemoval && <RubiDialog title={rosterRemoval.kind === 'monsters' ? 'Remover monstro?' : 'Remover NPC?'}
+      summary={`${rosterRemoval.name} será removido desta campanha. Se estiver no combate ativo sem outra ficha vinculada, também sairá do encontro.`}
+      close={() => { if (!rosterWrite.current) setRosterRemoval(undefined); }} confirm={() => void removeFromRoster()} />}
   </View>;
 }
 
@@ -4100,21 +4418,25 @@ function CampaignCreatureDetails({ creature }: { creature: Creature }) {
     </Text>)}
     {!!creature.qualities && <Text selectable style={s.caption}>{creature.qualities}</Text>}
     {creature.attacks.map((attack, i) => <Text key={i} selectable style={s.label}>{attack}</Text>)}
-    {creature.abilities.map((item, i) => <ThreatPowerDetails key={`a${i}`} item={item} />)}
+    {!!creature.equipment && <Text selectable style={s.caption}>Equipamento · {creature.equipment}</Text>}
+    {creature.abilities.filter(isWeaponReference).map((item, i) => <ThreatPowerDetails key={`e${i}`} item={item} />)}
+    {creature.abilities.filter(item => !isWeaponReference(item)).map((item, i) => <ThreatPowerDetails key={`a${i}`} item={item} />)}
     {creature.spells?.map((item, i) => <ThreatPowerDetails key={`m${i}`} item={item} />)}
   </View>;
 }
 
 let campaignWrite: Promise<unknown> = Promise.resolve();
 
-function CampaignIdentityEditor({ initial, close, save, remove }: {
-  initial: CampaignIdentity; close: () => void; save: (identity: CampaignIdentity) => Promise<boolean>; remove?: () => void;
+function CampaignIdentityEditor({ initial, close, save, remove, hidden }: {
+  initial: CampaignIdentity; close: () => void; save: (identity: CampaignIdentity) => Promise<boolean>;
+  remove?: () => void; hidden?: boolean;
 }) {
   const [draft, setDraft] = useState(initial);
   const [picked, setPicked] = useState<string>();
   const [working, setWorking] = useState(false);
   const lock = useRef(false);
   const preview = picked ?? portraitUri(draft.photo);
+  if (hidden) return null;
   return <Overlay title={draft.id ? 'Editar campanha' : 'Nova campanha'} close={() => { if (!lock.current) close(); }}>
     <View style={s.card}>
       {preview && <CharacterPortrait key={preview} uri={preview} label="Foto da campanha" />}
@@ -4164,6 +4486,9 @@ function Campaigns({ activeId, open }: { activeId?: string; open: (id?: string) 
   const [items, setItems] = useState<Campaign[]>();
   const [bestiaryEntries, setBestiaryEntries] = useState(bestiary);
   const [draft, setDraft] = useState<CampaignIdentity>();
+  const [campaignToDelete, setCampaignToDelete] = useState<CampaignIdentity>();
+  const [deletingCampaign, setDeletingCampaign] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
   const [query, setQuery] = useState('');
   const [onlyFavorites, setOnlyFavorites] = useState(false);
   const [error, setError] = useState('');
@@ -4189,16 +4514,16 @@ function Campaigns({ activeId, open }: { activeId?: string; open: (id?: string) 
     return () => { active = false; };
   }, []);
 
-  function commit(update: (current: Campaign[]) => Campaign[]) {
+  function commit(update: (current: Campaign[]) => Campaign[], onError = () => Alert.alert('Não foi possível salvar a campanha.')) {
     const operation = campaignWrite.then(async () => {
       if (!currentItems.current) return false;
       const next = update(currentItems.current);
-      await AsyncStorage.setItem(campaignKey, JSON.stringify(next));
+      await AsyncStorage.setItem(campaignKey, serializeCampaigns(next));
       currentItems.current = next;
       setItems(next);
       return true;
     }).catch(() => {
-      Alert.alert('Não foi possível salvar a campanha.');
+      onError();
       return false;
     });
     campaignWrite = operation;
@@ -4230,12 +4555,39 @@ function Campaigns({ activeId, open }: { activeId?: string; open: (id?: string) 
     } finally { busy.current = false; setCopying(false); }
   }
 
+  async function useModel(model: (typeof campaignModels)[number]) {
+    if (busy.current) return;
+    busy.current = true; setCopying(true);
+    try {
+      const campaign = instantiateCampaignModel(model, campaignId());
+      if (await commit(current => [...current, campaign])) open(campaign.id);
+    } finally { busy.current = false; setCopying(false); }
+  }
+
+  async function deleteCampaign() {
+    if (!campaignToDelete || busy.current) return;
+    const { id } = campaignToDelete;
+    busy.current = true;
+    setDeletingCampaign(true);
+    setDeleteError('');
+    try {
+      if (await commit(current => current.filter(item => item.id !== id), () => setDeleteError('Não foi possível excluir a campanha. Tente novamente.'))) {
+        setCampaignToDelete(undefined);
+        if (draft?.id === id) setDraft(undefined);
+        if (activeId === id) open();
+      }
+    } finally { busy.current = false; setDeletingCampaign(false); }
+  }
+
   const campaign = items?.find(item => item.id === activeId);
   const filtered = items?.filter(item => (!onlyFavorites || favorites.favorites?.includes(item.id)) &&
     simplify(`${item.name} ${item.detail}`).includes(simplify(query.trim())));
+  const models = campaignModels.filter(model => (!onlyFavorites || favorites.favorites?.includes(model.id)) &&
+    simplify(model.name).includes(simplify(query.trim())));
   return <>
     {campaign && items ? <CampaignDesk key={campaign.id} campaign={campaign} all={items} bestiaryEntries={bestiaryEntries}
-      change={update => commit(current => current.map(item => item.id === campaign.id ? update(item) : item))}
+      change={update => commit(current => current.map(item => item.id === campaign.id ?
+        recordCampaignCombatChanges(item, update(item)) : item))}
       close={() => open()} edit={() => setDraft(campaign)} /> : <View style={s.fill}>
       <View style={s.bar}>
         <Text accessibilityRole="header" style={s.title}>Campanhas</Text>
@@ -4249,9 +4601,19 @@ function Campaigns({ activeId, open }: { activeId?: string; open: (id?: string) 
           <View style={s.wrap}>
             <Chip label="Todas" active={!onlyFavorites} onPress={() => setOnlyFavorites(false)} />
             <Chip label="Favoritas" active={onlyFavorites} onPress={() => setOnlyFavorites(true)} />
-            <Chip label="Nova campanha" onPress={() => setDraft({ id: '', name: '', detail: '', description: '' })} />
           </View>
           <Field label="Buscar por nome ou mestre" value={query} onChange={setQuery} />
+          {!!models.length && <Text style={s.cardTitle}>Modelos de campanha</Text>}
+          {models.map(model => <View key={model.id} style={s.card}>
+            <View style={s.inline}>
+              <View style={s.grow}><Text style={s.cardTitle}>{model.name}</Text>
+                <Text style={s.caption}>{model.description}</Text></View>
+              <FavoriteStar name={model.name} active={favorites.favorites?.includes(model.id) ?? false}
+                disabled={favorites.disabled} onPress={() => void favorites.toggle(model.id)} />
+            </View>
+            {!copying && <Chip label="Usar como modelo" onPress={() => void useModel(model)} />}
+          </View>)}
+          {!!filtered?.length && !!models.length && <Text style={s.cardTitle}>Minhas campanhas</Text>}
           {filtered?.map(item => <View key={item.id} style={s.card}>
             <View style={s.inline}>
               <Pressable accessibilityRole="button" accessibilityLabel={`Abrir campanha ${item.name}`} style={s.grow} onPress={() => open(item.id)}>
@@ -4261,20 +4623,21 @@ function Campaigns({ activeId, open }: { activeId?: string; open: (id?: string) 
               </Pressable>
               <FavoriteStar name={item.name} active={favorites.favorites?.includes(item.id) ?? false}
                 disabled={favorites.disabled} onPress={() => void favorites.toggle(item.id)} />
+              <Action icon="trash-outline" label={`Excluir campanha ${item.name}`} onPress={() => setCampaignToDelete(item)} />
             </View>
             {!copying && <Chip label="Usar como modelo" onPress={() => void reuse(item)} />}
           </View>)}
-          {!filtered?.length && <Text style={s.empty}>{onlyFavorites && !query.trim() ? 'Favorite uma campanha pela estrela.' :
+          {!filtered?.length && !models.length && <Text style={s.empty}>{onlyFavorites && !query.trim() ? 'Favorite uma campanha pela estrela.' :
             query.trim() ? 'Nenhuma campanha encontrada.' : 'Crie sua primeira campanha.'}</Text>}
         </>}
       </ScrollView>
     </View>}
     {draft && <CampaignIdentityEditor initial={draft} save={saveIdentity} close={() => setDraft(undefined)}
-      remove={draft.id ? () => Alert.alert('Excluir campanha?', draft.name, [
-        { text: 'Cancelar', style: 'cancel' }, { text: 'Excluir', style: 'destructive', onPress: async () => {
-          if (await commit(current => current.filter(item => item.id !== draft.id))) { open(); setDraft(undefined); }
-        } },
-      ]) : undefined} />}
+      hidden={!!campaignToDelete} remove={draft.id ? () => setCampaignToDelete(draft) : undefined} />}
+    {campaignToDelete && <RubiDialog title="Excluir campanha?"
+      summary={`A campanha ${campaignToDelete.name}, suas anotações e seu progresso serão apagados deste aparelho.`}
+      error={deleteError} pending={deletingCampaign}
+      close={() => { if (!busy.current) { setDeleteError(''); setCampaignToDelete(undefined); } }} confirm={() => void deleteCampaign()} />}
   </>;
 }
 
@@ -4528,6 +4891,7 @@ const s = StyleSheet.create({
   footer: { borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.bg },
   footerContent: { width: '100%', maxWidth: 660, alignSelf: 'center', paddingHorizontal: 18, paddingVertical: 12 },
   hero: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: colors.card, borderRadius: 20, borderWidth: 1, borderColor: colors.border, overflow: 'hidden' },
+  campaignHero: { paddingLeft: 12 },
   ruby: { width: 102, height: 112 },
   heroText: { flex: 1, gap: 6, paddingRight: 12 },
   characterHeroText: { paddingRight: 48, paddingVertical: 8 },
@@ -4574,7 +4938,8 @@ const s = StyleSheet.create({
   helpScroll: { flexGrow: 0, flexShrink: 1 },
   dialogActions: { flexDirection: 'row', gap: 10 },
   dialogCancel: { backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.border },
-  dialogDelete: { backgroundColor: '#722B4F', borderWidth: 1, borderColor: '#A9587C' },
+  confirmDialog: { backgroundColor: colors.card, borderColor: colors.accent },
+  dialogDelete: { backgroundColor: colors.selected, borderWidth: 1, borderColor: colors.accent },
   dialogDeleteText: { color: colors.ink, fontWeight: '800' },
   helpSummary: { color: colors.ink, fontSize: 16, lineHeight: 24 },
   skillTotal: { color: colors.accent, fontSize: 16, fontWeight: '800', minWidth: 34, fontVariant: ['tabular-nums'] },

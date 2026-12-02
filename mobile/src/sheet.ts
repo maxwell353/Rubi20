@@ -97,6 +97,25 @@ export function attackTest(bonus: string | undefined) {
   return /^[+-]?\d{1,4}$/.test(text) ? `1d20${text.startsWith('-') || text.startsWith('+') ? '' : '+'}${text}` : '';
 }
 
+export function criticalProfile(text = '') {
+  const margin = /(?:^|[,\s])(?:crítico\s+)?(1[0-9]|20)(?:\s*[–—-]\s*20)?(?=$|[\s/,])/i.exec(text);
+  const multiplier = /(?:^|[\s/,])[x×]\s*(\d{1,2})\b/i.exec(text);
+  return { margin: margin ? Number(margin[1]) : 20, multiplier: multiplier ? Number(multiplier[1]) : 2 };
+}
+
+export function criticalDamage(damage: string, multiplier: number) {
+  const match = /^(\d*)d(\d+)(.*)$/i.exec(damage.replace(/\s/g, ''));
+  if (!match || multiplier < 2 || multiplier > 20) return damage;
+  const dice = Number(match[1] || 1) * multiplier;
+  const base = dice <= 100 ? `${dice}d${match[2]}` :
+    Array.from({ length: multiplier }, () => `${match[1]}d${match[2]}`).join('+');
+  return base + match[3];
+}
+
+export function isCriticalHit(natural: number | undefined, margin: number, hitConfirmed: boolean) {
+  return natural === 20 || (natural !== undefined && natural > 1 && natural >= margin && hitConfirmed);
+}
+
 export const catalog: Partial<Record<ListSection, Entry[]>> = {
   inventory: inventoryCatalog,
   spells: spellCatalog,
@@ -113,11 +132,17 @@ export const infoFields = [
 
 export const isList = (section: Section): section is ListSection => section in fields;
 
+export function formatNaturalRoll(natural: number, bonus: number) {
+  const modifier = bonus < 0 ? ` − ${Math.abs(bonus)}` : bonus > 0 ? ` + ${bonus}` : '';
+  return `${natural} natural${modifier} = ${natural + bonus}`;
+}
+
 export function roll(expression: string): string | null {
   const normalized = expression.replace(/\s/g, '').toLowerCase();
   if (!/^[+-]?(?:\d*d\d+|\d+)(?:[+-](?:\d*d\d+|\d+))*$/.test(normalized) || normalized.length > 80) return null;
   let total = 0;
   const detail: string[] = [];
+  const naturalTest = /^\+?1?d20(?:[+-]\d+)*$/.test(normalized);
   for (const term of normalized.match(/[+-]?[^+-]+/g) ?? []) {
     const [count, size] = term.replace(/^[+-]/, '').split('d');
     const sign = term.startsWith('-') ? -1 : 1;
@@ -127,7 +152,10 @@ export function roll(expression: string): string | null {
     if (size && (amount < 1 || amount > 100 || sides < 2 || sides > 1000)) return null;
     const values = size ? Array.from({ length: amount }, () => 1 + Math.floor(Math.random() * sides)) : [amount];
     total += sign * values.reduce((sum, value) => sum + value, 0);
-    detail.push((sign < 0 ? '− ' : '+ ') + values.join(', '));
+    const result = values.join(' + ');
+    const operand = sign < 0 && values.length > 1 ? `(${result})` : result;
+    const separator = detail.length ? (sign < 0 ? ' − ' : ' + ') : (sign < 0 ? '−' : '');
+    detail.push(separator + operand + (naturalTest && size ? ' natural' : ''));
   }
-  return `${total}  ·  ${detail.join(' ')}`;
+  return `${detail.join('')} = ${total}`;
 }

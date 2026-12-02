@@ -1,3 +1,5 @@
+import referenceData from './bestiaryReferenceData.json';
+
 export type ThreatCondition = { name: string; duration: string };
 export type ThreatRoll = { name: string; dice: string; bonus: number };
 export type ThreatAttack = {
@@ -129,4 +131,3 @@ export const bestiary: Creature[] = [
 export function bestiaryRole(creature: Creature) {
   return creature.references?.length ? creature.referenceRole : creature.role;
 }
-import referenceData from './bestiaryReferenceData.json';
