@@ -1,16 +1,18 @@
 import { inventoryCatalog, inventoryCategories } from './inventoryCatalog';
 import { spellCatalog } from './spellCatalog';
 import { abilityCatalog } from './abilityCatalog';
+import { conditionDetails } from './condition-details';
 
 export const sections = [
+  { id: 'attacks', title: 'Rolagem de Dados', icon: 'dice-outline' },
   { id: 'skills', title: 'Perícias', icon: 'compass-outline' },
-  { id: 'attacks', title: 'Combate', icon: 'flash-outline' },
+  { id: 'combat', title: 'Combate', icon: 'flash-outline' },
   { id: 'abilities', title: 'Habilidades', icon: 'star-outline' },
   { id: 'spells', title: 'Magias', icon: 'sparkles-outline' },
-  { id: 'inventory', title: 'Inventário', icon: 'briefcase-outline' },
   { id: 'conditions', title: 'Condições', icon: 'heart-outline' },
   { id: 'allies', title: 'Parceiros', icon: 'people-outline' },
   { id: 'info', title: 'Informações', icon: 'book-outline' },
+  { id: 'inventory', title: 'Inventário', icon: 'briefcase-outline' },
 ] as const;
 
 export type Section = (typeof sections)[number]['id'];
@@ -24,7 +26,7 @@ const damage = { key: 'damage', label: 'Dano (ex. 1d8+3)' };
 
 export const fields: Record<ListSection, Field[]> = {
   attacks: [name, { key: 'bonus', label: 'Bônus de ataque' }, damage, { key: 'critical', label: 'Crítico' }, description],
-  abilities: [name, { key: 'activation', label: 'Ativação', options: ['Ativa', 'Passiva'] },
+  abilities: [name,
     { key: 'costMode', label: 'Regra de custo', options: ['Fixo', 'Conforme o efeito'] },
     { key: 'mana', label: 'Custo em PM' }, { key: 'health', label: 'Custo em PV' },
     { key: 'category', label: 'Categoria', options: ['Poder', 'Habilidade de classe', 'Habilidade de raça'] },
@@ -72,6 +74,11 @@ export function abilityCost(entry: Entry): { hp: number; mp: number } | null {
   return { hp: Number(health), mp: Number(mana) };
 }
 
+export function hasAbilityResourceCost(entry: Entry) {
+  const cost = abilityCost(entry);
+  return !!cost && (cost.hp > 0 || cost.mp > 0 || entry.fields.costMode === 'Conforme o efeito');
+}
+
 type CombatResources = { hp: Resource; mp: Resource; temporary?: Partial<Record<'hp' | 'mp' | 'defense', number>> };
 
 export function availableResource(combat: CombatResources, id: 'hp' | 'mp') {
@@ -98,7 +105,7 @@ export function attackTest(bonus: string | undefined) {
 }
 
 export function criticalProfile(text = '') {
-  const margin = /(?:^|[,\s])(?:crítico\s+)?(1[0-9]|20)(?:\s*[–—-]\s*20)?(?=$|[\s/,])/i.exec(text);
+  const margin = /(?:^|[,\s])(?:crítico\s+)?([2-9]|1[0-9]|20)(?:\s*[–—-]\s*20)?(?=$|[\s/,])/i.exec(text);
   const multiplier = /(?:^|[\s/,])[x×]\s*(\d{1,2})\b/i.exec(text);
   return { margin: margin ? Number(margin[1]) : 20, multiplier: multiplier ? Number(multiplier[1]) : 2 };
 }
@@ -122,7 +129,7 @@ export const catalog: Partial<Record<ListSection, Entry[]>> = {
   abilities: abilityCatalog,
 };
 
-export const conditions = 'Abalado|Agarrado|Alquebrado|Apavorado|Atordoado|Caído|Cego|Confuso|Debilitado|Desprevenido|Doente|Em chamas|Enfeitiçado|Enjoado|Enredado|Envenenado|Esmorecido|Exausto|Fascinado|Fatigado|Fraco|Frustrado|Imóvel|Inconsciente|Indefeso|Lento|Ofuscado|Paralisado|Petrificado|Sangrando|Sobrecarregado|Surdo|Surpreendido|Vulnerável'.split('|');
+export const conditions = Object.keys(conditionDetails) as (keyof typeof conditionDetails)[];
 
 export const infoFields = [
   { key: 'description', label: 'Descrição' },
@@ -132,12 +139,12 @@ export const infoFields = [
 
 export const isList = (section: Section): section is ListSection => section in fields;
 
-export function formatNaturalRoll(natural: number, bonus: number) {
-  const modifier = bonus < 0 ? ` − ${Math.abs(bonus)}` : bonus > 0 ? ` + ${bonus}` : '';
-  return `${natural} natural${modifier} = ${natural + bonus}`;
+export function formatNaturalRoll(die: number, ...bonuses: number[]) {
+  const modifiers = bonuses.filter(Boolean).map(bonus => bonus < 0 ? ` − ${Math.abs(bonus)}` : ` + ${bonus}`).join('');
+  return modifiers ? `${die}${modifiers} = ${bonuses.reduce((sum, bonus) => sum + bonus, die)}` : String(die);
 }
 
-export function roll(expression: string): string | null {
+export function roll(expression: string, compactSingleDie = false): string | null {
   const normalized = expression.replace(/\s/g, '').toLowerCase();
   if (!/^[+-]?(?:\d*d\d+|\d+)(?:[+-](?:\d*d\d+|\d+))*$/.test(normalized) || normalized.length > 80) return null;
   let total = 0;
@@ -157,5 +164,6 @@ export function roll(expression: string): string | null {
     const separator = detail.length ? (sign < 0 ? ' − ' : ' + ') : (sign < 0 ? '−' : '');
     detail.push(separator + operand + (naturalTest && size ? ' natural' : ''));
   }
+  if (compactSingleDie && /^\+?(?:0*1)?d\d+$/.test(normalized)) return String(total);
   return `${detail.join('')} = ${total}`;
 }

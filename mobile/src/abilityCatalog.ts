@@ -33,9 +33,7 @@ function addAbility(ability: Ability) {
   const found = entries.get(id);
   const style = referenceAbilityCost(description);
   const execution = description.match(/\b(?:ação (?:padrão|livre|completa|de movimento)|como (?:uma )?reação)\b/i)?.[0] ?? '';
-  const cost = mana !== undefined && style.costMode === 'Fixo' ?
-    { ...style, activation: 'Ativa', mana: String(mana) } :
-    mana !== undefined ? { ...style, activation: 'Ativa' } : style;
+  const cost = mana !== undefined && style.costMode === 'Fixo' ? { ...style, mana: String(mana) } : style;
   if (found && found.fields.description.length > description.length && !/ · p\. /i.test(source)) return;
   if (found && found.fields.source === source && found.fields.description !== description) {
     if (!found.fields.description.includes(description)) {

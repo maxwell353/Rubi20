@@ -122,7 +122,7 @@ export const raceRules: Record<string, RaceRule> = {
     ['Desejos', 'Magias pedidas por outra criatura desde o último turno custam 1 PM a menos.'],
     ['Resistência Elemental', 'Escolha ácido, eletricidade, fogo, frio, luz ou trevas. Recebe RD 10 contra o tipo escolhido.'],
     ['Tatuagem Mística', 'Você pode lançar uma magia de 1º círculo a sua escolha, arcana ou divina (atributo-chave Carisma). Se aprender essa magia novamente, seu custo diminui em 1 PM.'],
-  ] },
+  ], groups: [{ label: 'Resistência Elemental', options: { Ácido: {}, Eletricidade: {}, Fogo: {}, Frio: {}, Luz: {}, Trevas: {} } }] },
   Golem: { fixed: { For: 1, Car: -1 }, powers: [chassi, construct, purpose], groups: [
     { label: 'Chassi', options: {
       Barro: { fixed: { Con: 2 }, powers: [['Chassi de Barro', 'Ignora terreno difícil e atravessa espaços apertados. Precisa de água diariamente para recuperar PM em descanso.']] },
@@ -419,12 +419,20 @@ export function racialEffects(race: string | undefined, selection: RaceSelection
 
   const powers: Entry[] = rules.flatMap(([label, current]) => (current.powers ?? []).map(([name, description, mana]) => ({
     id: `racial:${race}:${label}:${selection.options[label] ?? ''}:${name}`,
-    fields: { name, description, category: 'Habilidade de raça', activation: mana ? 'Ativa' : 'Passiva', mana: mana ? String(mana) : '' },
+    fields: { name, description, category: 'Habilidade de raça', mana: mana ? String(mana) : '' },
   })));
+  if (race === 'Qareen') {
+    const resistance = powers.find(power => power.fields.name === 'Resistência Elemental');
+    const element = selection.options['Resistência Elemental'];
+    if (resistance && raceRules.Qareen.groups?.[0].options[element]) {
+      resistance.fields.resistanceElement = element;
+      resistance.fields.description += `\n\nResistência escolhida: RD 10 contra ${element.toLowerCase()}.`;
+    }
+  }
   if (race === 'Duende' && selection.randomDuende) powers.push({
     id: 'racial:Duende:aleatorio',
     fields: { name: randomDuendeAbility, description: 'Você recebe +2 PM por ter criado seu duende aleatoriamente.',
-      category: 'Habilidade de raça', activation: 'Passiva', source: 'Heróis de Arton · p. 9' },
+      category: 'Habilidade de raça', source: 'Heróis de Arton · p. 9' },
   });
   return {
     modifiers, powers, choices, size: rules.reduce<Rule['size']>((size, [, current]) => current.size ?? size, undefined),

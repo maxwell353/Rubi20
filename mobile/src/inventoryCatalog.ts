@@ -776,6 +776,8 @@ export const inventoryCatalog: Entry[] = [...rows, ...magicRows].map(([id, name,
     ...details,
   };
   const rules = inventoryRules(id, fields);
+  const baseItemName = /^Item-base: (.+)\.$/i.exec(fields.description ?? '')?.[1];
+  if (baseItemName) fields.baseItemName = baseItemName;
   if (rules) {
     fields.description = rules.text;
     fields.descriptionSource = rules.source;
@@ -786,11 +788,18 @@ export const inventoryCatalog: Entry[] = [...rows, ...magicRows].map(([id, name,
 const catalogById = new Map(inventoryCatalog.map(item => [item.id, item]));
 const catalogByName = new Map(inventoryCatalog.map(item => [`${item.fields.category}:${item.fields.name.toLowerCase()}`, item]));
 
+export function inventoryReference(entry: Entry) {
+  const { catalogId, name, category, source } = entry.fields;
+  const reference = catalogId ? catalogById.get(catalogId) :
+    catalogById.get(entry.id) ?? catalogByName.get(`${category}:${name.toLowerCase()}`);
+  return catalogId || !source || source === reference?.fields.source ? reference : undefined;
+}
+
 export function withInventoryDescription(entry: Entry): Entry {
-  const { description, catalogId, name, category, source } = entry.fields;
+  const { description } = entry.fields;
   if (description?.trim() && !/^Item-base: [^.]+\.$/.test(description)) return entry;
-  const reference = catalogId ? catalogById.get(catalogId) : catalogByName.get(`${category}:${name.toLowerCase()}`);
-  if (!reference?.fields.description || (!catalogId && source && source !== reference.fields.source)) return entry;
+  const reference = inventoryReference(entry);
+  if (!reference?.fields.description) return entry;
   return { ...entry, fields: {
     ...entry.fields, catalogId: reference.id, description: reference.fields.description,
     descriptionSource: reference.fields.descriptionSource,

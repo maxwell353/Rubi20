@@ -3,7 +3,7 @@ import { randomDuendeAbility } from './race-rules';
 import { powerKey } from './power-requirements';
 import type { Entry } from './sheet';
 import type { Attribute, SkillProfile } from './skills';
-import { isHeavyArmor } from './starting-equipment';
+import { equippedUpgradeDefense, isHeavyArmor } from './starting-equipment';
 
 // Características de classe do Livro Básico (Jogo do Ano) e de Heróis de Arton.
 type ClassStats = [firstHP: number, nextHP: number, mana: number, manaAttribute?: Attribute];
@@ -71,11 +71,14 @@ export function creationCombat(classes: string[], attributes: SkillProfile['attr
     has('Autoconfiança') && agility === attributes.Car ? 'Carisma (Autoconfiança)' : 'Inteligência (Couraceiro)';
   const defenseParts = [
     { label: 'Base', value: 10 },
-    { label: heavy ? 'Destreza (armadura pesada)' : agilitySource, value: heavy ? 0 : agility },
+    { label: heavy ? `${agilitySource} (armadura pesada)` : agilitySource,
+      value: heavy ? Math.max(0, Math.min(agility, Number(armor?.fields.upgradeDefenseAttribute) || 0)) : agility },
     { label: armor?.fields.name || 'Armadura', value: Number(armor?.fields.defense ?? 0) || 0 },
     { label: shield?.fields.name || 'Escudo', value: Number(shield?.fields.defense ?? 0) || 0 },
   ];
   const bonus = (label: string, value: number) => defenseParts.push({ label, value });
+  const upgradedGear = equippedUpgradeDefense(inventory);
+  if (upgradedGear) defenseParts.push(upgradedGear);
   const fighterLevel = baseLevel('Lutador');
   if (!armor && fighterLevel > 0 && has('Braços Calejados')) {
     bonus(callusedArmsDefenseLabel, Math.min(attributes.For, fighterLevel));

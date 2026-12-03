@@ -1,10 +1,12 @@
 import { callusedArmsDefenseLabel, creationCombat } from './creation-combat';
 import { classVariants } from './character-options';
-import { isHeavyArmor } from './starting-equipment';
+import { equippedModifiers } from './equipment-modifiers';
+import { equippedUpgradeDefense, isHeavyArmor } from './starting-equipment';
 import { emptyRaceSelection, racialEffects } from './race-rules';
 import type { RaceSelection } from './race-rules';
 import type { Entry, Resource } from './sheet';
 import type { Attribute, SkillProfile } from './skills';
+import { attributes as attributeKeys, effectiveAttribute } from './skills';
 
 export type Combat = {
   hp: Resource; mp: Resource; defense: number; speed: string;
@@ -71,7 +73,10 @@ function automaticSpeed(race: string | undefined, selection: RaceSelection | und
 export function combatProfile(identity: { characterClass?: string; race?: string; raceSelection?: RaceSelection; classLevels?: string[]; origin?: string },
   profile: SkillProfile, inventory: Entry[], spellSettings: Record<string, string>, abilities: Entry[] = []) {
   const { characterClass, race, raceSelection } = identity;
-  const { level, attributes } = profile;
+  const { level } = profile;
+  const equippedProfile = { ...profile, equipment: profile.equipment ?? equippedModifiers(inventory) };
+  const attributes = Object.fromEntries(attributeKeys.map(attribute =>
+    [attribute, effectiveAttribute(equippedProfile, attribute)])) as SkillProfile['attributes'];
   const baseClass = Object.entries(classVariants).find(([, variant]) => variant === characterClass)?.[0] ?? characterClass;
   const classStats = stats[characterClass ?? ''] ?? stats[baseClass ?? ''];
   const powers = racialEffects(race, raceSelection ?? emptyRaceSelection).powers.map(entry => entry.fields.name);
@@ -80,7 +85,7 @@ export function combatProfile(identity: { characterClass?: string; race?: string
   const standardKey = classStats?.[3] ?? powers.map(power => racialCasting[power]).find(Boolean);
   const arcanistKey = baseClass === 'Arcanista' && characterClass !== 'Necromante' && spellSettings.arcanePath === 'Feiticeiro' ? 'Car' : standardKey;
   if (characterClass && identity.classLevels?.length && identity.classLevels[0] === characterClass && identity.classLevels.length === level) {
-    const automatic = creationCombat(identity.classLevels, profile.attributes, abilities, inventory, identity.origin, spellSettings.arcanePath);
+    const automatic = creationCombat(identity.classLevels, attributes, abilities, inventory, identity.origin, spellSettings.arcanePath);
     return { maxHP: automatic.hp.max, maxMP: automatic.mp.max, defense: automatic.defense, defenseParts: automatic.defenseParts, speed,
       magic: abilities.some(ability => ability.fields.name === 'Feiticeiro') && baseClass === 'Arcanista' ? 'Car' as const : arcanistKey };
   }
@@ -114,7 +119,7 @@ export function combatProfile(identity: { characterClass?: string; race?: string
   const defenseParts = [
     { label: 'Base', value: 10 },
     { label: heavy ? 'Atributo (armadura pesada)' : agility !== attributes.Des ? 'Carisma (Autoconfiança)' : 'Destreza',
-      value: heavy ? Math.min(0, agility) : agility },
+      value: heavy ? Math.min(agility, Number(armor?.fields.upgradeDefenseAttribute) || 0) : agility },
     { label: armor?.fields.name || 'Armadura', value: armor ? defenseBonus(armor) : 0 },
     { label: shield?.fields.name || 'Escudo', value: shield ? Math.max(0, defenseBonus(shield)) : 0 },
     { label: 'Habilidades raciais', value: racialDefense },
@@ -124,6 +129,8 @@ export function combatProfile(identity: { characterClass?: string; race?: string
   ];
   const callusedArms = automatic?.defenseParts.find(part => part.label === callusedArmsDefenseLabel);
   if (callusedArms) defenseParts.push(callusedArms);
+  const upgradedGear = equippedUpgradeDefense(inventory);
+  if (upgradedGear) defenseParts.push(upgradedGear);
   const defense = defenseParts.reduce((sum, part) => sum + part.value, 0);
   return { maxHP, maxMP, defense, defenseParts, speed, magic: arcanistKey };
 }

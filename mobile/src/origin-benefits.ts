@@ -117,7 +117,7 @@ export function originBenefits(name: string | undefined, trained: ReadonlySet<Sk
       const formulas = firstCircle.map(formula => choiceFromEntry({
         id: `origin-formula:${formula}`,
         fields: { name: `Fórmula: ${formula}`, description: 'Fórmula de 1º círculo para fabricar poções por Boticário.',
-          category: 'Habilidade de origem', type: 'Origem', group: name, activation: 'Passiva' },
+          category: 'Habilidade de origem', type: 'Origem', group: name },
       }));
       addSlot('formula-1', 'Primeira fórmula de poção', formulas);
       addSlot('formula-2', 'Segunda fórmula de poção', formulas);

@@ -4,7 +4,7 @@ import { treasureTable } from './treasureTable';
 
 type Random = () => number;
 type Table = [number, string][];
-type Upgrade = { name: string; effect: string; requirement?: string; source?: string };
+export type Upgrade = { name: string; effect: string; requirement?: string; source?: string; surcharge?: number };
 export type LootResult = { title: string; details: string[] };
 export type MasterItemMode = 'magic' | 'superior';
 export type TreasureMultiplier = 'Padrão' | 'Metade' | 'Dobro';
@@ -67,7 +67,7 @@ Drenante|Em um crítico contra criatura viva, ela fica fraca e você ganha 2d10 
 Elétrica|+1d6 de eletricidade. Uma vez por rodada, por 2 PM ao atacar, se acertar causa 3d8 de eletricidade a outra criatura em alcance curto.
 Energética|+4 no ataque, ignora 20 pontos de RD, converte o dano em essência e ilumina como uma tocha.|Formidável
 Excruciante|Um alvo vivo atingido fica fraco. Se já estava fraco, fica debilitado.
-Flamejante|+1d6 de dano de fogo.
+Flamejante|+1d6 de fogo. Uma vez por rodada, por 2 PM, substitua o ataque por 6d6 de fogo em um alvo em alcance médio (Reflexos CD For ou Des reduz à metade).
 Formidável|+2 em testes de ataque e rolagens de dano.
 Lancinante|Em um crítico, escolha +10 de dano ou multiplicar os bônus numéricos junto com os dados. Substitui Dilacerante.|Dilacerante
 Magnífica|+4 em testes de ataque e rolagens de dano. Substitui Formidável.|Formidável
@@ -110,6 +110,10 @@ Zeloso|Uma vez por rodada, por 1 PM, torne-se o alvo de um ataque contra um alia
 
 const enchantPrice = [0, 18000, 36000, 72000];
 const superiorPrice = [0, 300, 3000, 9000, 18000];
+export function upgradePriceIncrease(mode: MasterItemMode, alreadyApplied: number) {
+  const prices = mode === 'magic' ? enchantPrice : superiorPrice;
+  return prices[alreadyApplied + 1] - prices[alreadyApplied];
+}
 const enchantCD = [0, 10, 15, 20];
 const weaponEnchantLimits = [5,10,12,14,16,21,23,28,30,34,36,38,40,45,46,48,53,63,64,72,74,76,78,80,82,84,88,90];
 const armorEnchantLimits = [6,10,12,14,16,18,22,32,34,36,38,40,44,54,56,58,62,68,72,78,80,84,86,88,90];
@@ -144,7 +148,7 @@ const rand = (sides: number, random: Random) => Math.floor(random() * sides) + 1
 const choice = <T,>(items: T[], random: Random): T | undefined => items[rand(items.length, random) - 1];
 const gp = (value: number) => value.toLocaleString('pt-BR');
 const itemPrice = (item: Entry) => Number(item.fields.price?.replace(/\./g, '').replace(',', '.'));
-const enchanted = (item: Entry) => /mágic|específico/i.test(item.fields.subcategory ?? '') || /-magico-/.test(item.id);
+const enchanted = (item: Entry) => /mágic|específico/i.test(item.fields.subcategory ?? '') || /-magico-/.test(item.fields.catalogId || item.id);
 const ammo = (item: Entry) => /-municao-/.test(item.id);
 
 function weightedUpgrade(rules: Upgrade[], weight: (rule: Upgrade) => number, random: Random) {
@@ -174,7 +178,7 @@ export function describeSpecific(item: Entry): LootResult {
 export function generateItem(mode: MasterItemMode, item: Entry, count: number, random: Random = Math.random,
   supplements = false, useTreasureWeights = false): LootResult | undefined {
   if (!Number.isInteger(count) || count < 1 || count > (mode === 'magic' ? 3 : 4)) return undefined;
-  const { category, name, subcategory, purpose } = item.fields;
+  const { category, name, subcategory } = item.fields;
   const weapon = category === 'Arma';
   const shield = category === 'Escudo';
   const armor = category === 'Armadura';
@@ -195,25 +199,7 @@ export function generateItem(mode: MasterItemMode, item: Entry, count: number, r
       ...(supplements ? supplementImprovements(item, modifiesSkill) : [])];
   while (selected.length < count) {
     const names = selected.map(value => value.name);
-    const eligible = pool.filter(rule => {
-      if (names.includes(rule.name)) return false;
-      if (rule.requirement === 'Outra melhoria' ? !names.length :
-        rule.requirement && !rule.requirement.split('/').some(requirement => names.includes(requirement))) return false;
-      if (rule.name === 'Arremesso') return purpose === 'Corpo a corpo';
-      if (rule.name === 'Crescente') return purpose === 'Corpo a corpo';
-      if (rule.name === 'Mira telescópica') return purpose === 'À distância' && !/funda/i.test(name);
-      if (rule.name === 'Delicada') return armor && heavy && !names.includes('Reforçada');
-      if (rule.name === 'Reforçada') return !names.includes('Delicada');
-      if (rule.name === 'Selada') return armor && heavy;
-      if (rule.name === 'Espinhosa') return armor;
-      if (['Ancorada', 'Densa', 'Enraizada', 'Ligeira'].includes(rule.name)) return armor;
-      if (['Espinhoso', 'Animado', 'Esmagador'].includes(rule.name)) return shield;
-      if (rule.name === 'Discreto') return !names.includes('Brasonado');
-      if (rule.name === 'Brasonado') return !names.includes('Discreto');
-      if (rule.name === 'Precisa') return !names.includes('Maciça');
-      if (rule.name === 'Maciça') return !names.includes('Precisa');
-      return true;
-    });
+    const eligible = pool.filter(rule => upgradeAllowed(item, rule, names));
     const next = useTreasureWeights ? weightedUpgrade(eligible, rule => {
       if (rule.source) return 3;
       if (mode === 'magic') {
@@ -249,6 +235,37 @@ export function generateItem(mode: MasterItemMode, item: Entry, count: number, r
     `Fabricação · +${raise} na CD de Ofício${mode === 'magic' ? ` · Sacrifício de ${count} PM` : ''}`,
     `${basic} · ${mode === 'magic' ? 'pp. 334–339' : 'pp. 164–168'}`,
   ] };
+}
+
+function upgradeAllowed(item: Entry, rule: Upgrade, names: string[]) {
+  const { category, name, subcategory, purpose } = item.fields;
+  const armor = category === 'Armadura';
+  const shield = category === 'Escudo';
+  const heavy = /pesada/i.test(subcategory ?? '');
+  if (names.includes(rule.name)) return false;
+  if (['Outra melhoria', 'Outro encanto'].includes(rule.requirement ?? '') ? !names.length :
+    rule.requirement && !rule.requirement.split('/').some(requirement => names.includes(requirement))) return false;
+  if (rule.name === 'Khalmyrita') return !names.includes('Nímbico');
+  if (rule.name === 'Nímbico') return !names.includes('Khalmyrita');
+  if (rule.name === 'Pulverizante') return !names.includes('Contido');
+  if (rule.name === 'Contido') return !names.includes('Pulverizante');
+  if (rule.name === 'Energética') return !names.includes('Magnífica');
+  if (rule.name === 'Magnífica') return !names.includes('Energética');
+  if (rule.name === 'Arremesso') return purpose === 'Corpo a corpo';
+  if (rule.name === 'Crescente') return purpose === 'Corpo a corpo';
+  if (rule.name === 'Mira telescópica') return purpose === 'À distância' &&
+    !/funda|azagaia|bumerangue|chakram|shuriken|arremesso/i.test(name);
+  if (rule.name === 'Delicada') return armor && heavy && !names.includes('Reforçada');
+  if (rule.name === 'Reforçada') return !names.includes('Delicada');
+  if (rule.name === 'Selada') return armor && heavy;
+  if (rule.name === 'Espinhosa') return armor;
+  if (['Ancorada', 'Densa', 'Enraizada', 'Ligeira'].includes(rule.name)) return armor;
+  if (['Espinhoso', 'Animado', 'Esmagador'].includes(rule.name)) return shield;
+  if (rule.name === 'Discreto') return !names.includes('Brasonado');
+  if (rule.name === 'Brasonado') return !names.includes('Discreto');
+  if (rule.name === 'Precisa') return !names.includes('Maciça');
+  if (rule.name === 'Maciça') return !names.includes('Precisa');
+  return true;
 }
 
 function supplementEnchants(weapon: boolean): Upgrade[] {
@@ -315,8 +332,20 @@ function supplementImprovements(item: Entry, modifiesSkill: boolean): Upgrade[] 
     ...(category === 'Arma' && /corte|perfuração/i.test(item.fields.damageType ?? '') ?
       upgradesFrom('Farpada|Críticos deixam o alvo sangrando e impõem –5 nos testes de Constituição para remover a condição até o fim da cena.|Cruel') : []),
     ...(category === 'Arma' && item.fields.purpose === 'Corpo a corpo' ? upgradesFrom('Guarda|+1 na Defesa e nos testes contra manobras.') : []),
-    ...(category === 'Armadura' ? upgradesFrom('Prudente|Com a regra Falhas Críticas, uma vez por dia role duas vezes na tabela e escolha um resultado.') : []),
-    ...upgradesFrom('Brasonado|No primeiro teste de Diplomacia para mudar atitude na cena, pode usar outra perícia beneficiada pelo item contra quem aprecia ostentação.'),
+    ...(category === 'Armadura' ? upgradesFrom(
+      'Injetora|Ação de movimento para ingerir uma dose de preparado ou poção armazenada. Capacidade de uma dose e recarga com ação completa.\n' +
+      'Prudente|Com a regra Falhas Críticas, uma vez por dia role duas vezes na tabela e escolha um resultado.',
+    ) : []),
+    ...(category === 'Munição' ? upgradesFrom(
+      'Fósforo|O dano diminui um passo. Ao atingir, deixa o alvo ofuscado por uma rodada.\n' +
+      'Incendiária|+1 de dano de fogo. Se acertar por 5 ou mais, deixa o alvo em chamas.',
+    ) : []),
+    ...(category === 'Arma' && ((item.fields.purpose === 'Corpo a corpo' && /impacto/i.test(item.fields.damageType ?? '')) ||
+      /arma de fogo/i.test(item.fields.proficiency ?? '')) ? upgradesFrom(
+        'Pressurizada|Ação completa para pressurizar. Descarregue ao atacar para ganhar +2 no ataque e no dano.',
+      ) : []),
+    ...(category === 'Esotéricos' ? upgradesFrom('Potencializador|Aumenta para +2 o bônus no limite de PM para magias.|Canalizador') : []),
+    ...(tool ? upgradesFrom('Brasonado|No primeiro teste de Diplomacia para mudar atitude na cena, pode usar outra perícia beneficiada pelo item contra quem aprecia ostentação.\nUsado|Uma vez por dia, rerrole um 1 natural em teste de perícia com o item. Só é adquirido de segunda mão.') : []),
   ];
   const threatRules = [
     ...(category === 'Arma' ? upgradesFrom('Penetrante|Ignora 5 pontos da RD do alvo.|Cruel') : []),
@@ -332,6 +361,122 @@ function supplementImprovements(item: Entry, modifiesSkill: boolean): Upgrade[] 
     ...threatRules.map(rule => ({ ...rule, source: 'Ameaças de Arton · p. 399' })),
     ...godRules.map(rule => ({ ...rule, source: 'Deuses de Arton · p. 54' })),
   ];
+}
+
+const esotericEnchants = upgradesFrom(`
+Abafador|Se uma criatura falhar na resistência contra sua magia, a CD das habilidades dela diminui em 2 por uma rodada.
+Bélico|Magias de dano causam +1d10 de essência.
+Caridoso|Ao gastar pelo menos 1 PM para lançar magia em um aliado, ganha 1 PM temporário para aprimorar a próxima magia na cena, fora do limite.
+Chocante|Magias elétricas causam um dado extra e deixam o alvo ofuscado por uma rodada.
+Clemente|Magias de cura curam um dado extra.
+Contido|Por +1 PM, sua magia pode causar dano não letal.
+Embusteiro|O esotérico parece um item mundano. Concede Magia Discreta; se já possui, reduz seu custo em 1 PM e soma Carisma à CD para perceber a magia.
+Emergencial|Uma vez por rodada, por 4 PM, lance como reação uma magia de cura de execução de movimento, padrão ou completa em você ou aliado próximo que sofreu dano.
+Encadeado|Uma vez por cena, ao reduzir um inimigo a 0 PV com magia, pode causar metade do dano a outro inimigo no alcance original, sujeito à resistência original.
+Escultor|Por 1 PM, converta cone em linha (dobro do comprimento) ou linha em cone (um terço do comprimento).
+Frugal|Aceite –2 na CD de uma magia que afete inimigos e permita resistência para gastar 2 PM a menos.
+Glacial|Magias de frio causam um dado extra e deixam os alvos vulneráveis por uma rodada.
+Imperioso|A ação para comandar seus efeitos de magia diminui uma categoria. Apenas um comando pode ser livre por rodada.
+Implacável|Por +2 PM, afete um alvo em alcance sem linha de efeito se o vê ou o viu no último turno.|Outro encanto
+Incriminador|Uma vez por cena, por 3 PM, crie a ilusão de que outra criatura em alcance médio lançou sua magia. Quem a identificar pode desacreditar com Vontade, CD da magia.
+Inflamável|Magias de fogo causam um dado extra e deixam o alvo em chamas. Se já deixarem, aumentam o dano das chamas em +1d6.
+Inquisidor|+1 na CD de magia divina contra não devotos do deus inscrito, ou +2 se você tiver Devoto Fiel desse deus.
+Insistente|Efeitos normalmente aplicados ao lançar uma magia de dano contínuo também se aplicam na segunda rodada.
+Khalmyrita|Pode usar a média dos dados para efeitos variáveis de magia. Incompatível com Nímbico.
+Majestoso|+1 na CD das magias arcanas, ou +2 se você tiver a habilidade de classe Magias.|Outro encanto
+Nímbico|Pode rerrolar dados de efeitos variáveis até seus PM atuais e perde 1 PM por resultado par adicional. Incompatível com Khalmyrita.
+Pulverizante|Por 2 PM, desintegre uma criatura reduzida a 0 PV pela magia e seus itens mundanos. Incompatível com Contido.|Outro encanto
+Retaliador|Para cada 10 pontos de dano inimigo evitados por RD de uma de suas magias, +1 à CD da próxima magia de dano até o fim do próximo turno.
+Sanguessuga|Se pelo menos um inimigo falhar na resistência da sua magia, você recebe 10 PV temporários.
+Traiçoeiro|Incluir um aliado numa magia hostil impõe –2 à resistência de todos os afetados. O aliado não pode resistir, ser imune nem se beneficiar do efeito.
+Verdugo|Na primeira vez por cena que reduzir um inimigo a 0 PV com uma magia, suas magias ganham +1 de dano por dado até o fim da cena.
+`).map(rule => ({ ...rule, source: 'Heróis de Arton · pp. 260–261' }));
+
+const accessoryEnchants = upgradesFrom(`
+Aconchegante|Melhora o descanso em uma categoria.
+Ajudante|Aumenta em +2 o bônus da ferramenta em uma perícia.
+Autoritário|+2 em Intimidação, cumulativo com outros bônus do item, e +2 à CD de efeitos de medo.
+Compacto|O equipamento não ocupa espaços.
+Imaculado|+2 em Diplomacia, cumulativo com outros bônus do item, e +2 à CD dos efeitos de aparente inofensividade ou nobreza.
+Insinuante|+2 em Enganação, cumulativo com outros bônus do item, e +2 à CD de efeitos mentais.
+Ligeiro|Vista ou retire o item como ação livre.
+Prontidão|Se estiver em alcance curto, pode empunhar ou guardar o item como ação livre ou sacá-lo como parte de uma reação que o utilize.
+`).map(rule => ({ ...rule, source: 'Heróis de Arton · p. 262' }));
+
+export function inventoryUpgradePool(mode: MasterItemMode, item: Entry): Upgrade[] {
+  const { category, subcategory, name, description, damageType } = item.fields;
+  if (enchanted(item) || category === 'Acessórios mágicos') return [];
+  const weapon = category === 'Arma';
+  const armor = category === 'Armadura';
+  const shield = category === 'Escudo';
+  const heavy = /pesada/i.test(subcategory ?? '');
+  const focus = category === 'Esotéricos';
+  const tool = category === 'Ferramentas';
+  const clothing = category === 'Vestuário';
+  const modifiesSkill = /perícia|acrobacia|adestramento|atuação|atletismo|cavalgar|conhecimento|cura|diplomacia|engan[aç]|fortitude|furtividade|guerra|iniciativa|intimidação|intuição|investigação|jogatina|ladinagem|misticismo|nobreza|ofício|percepção|pilotagem|reflexos|religião|sobrevivência|vontade/i
+    .test(description ?? '');
+  if (mode === 'magic') {
+    if (weapon || armor || shield) return [
+      ...(weapon ? weaponEnchants : armorEnchants).map(rule => ({ ...rule, source: basic + ' · pp. 334–339' })),
+      ...supplementEnchants(weapon),
+    ];
+    if (focus) return esotericEnchants;
+    if (!tool && !clothing && category !== 'Equipamento de Aventura') return [];
+    return accessoryEnchants.filter(rule =>
+      rule.name === 'Compacto' || rule.name === 'Prontidão' || (rule.name === 'Ajudante' ? tool && modifiesSkill : clothing));
+  }
+  const supplemental = supplementImprovements(item, modifiesSkill);
+  if (category === 'Munição') return supplemental;
+  if (!superiorTypes.includes(category)) return [];
+  const materialIndex = weapon ? 0 : shield ? 3 : focus ? 4 : heavy ? 2 : 1;
+  const materialGroup = weapon ? 0 : focus ? 2 : 1;
+  const specialMaterials: Upgrade[] = weapon || armor || shield || focus ? materials.filter(material => material.prices[materialIndex] >= 0 &&
+    (material.name !== 'Madeira Tollon' || focus || (weapon && /^(arco|bordão|clava|lança|pique|tacape)\b/i.test(name)) ||
+      (shield && /escudo leve/i.test(name)))).map(material => ({
+        name: 'Material especial · ' + material.name,
+        surcharge: material.prices[materialIndex],
+        effect: material.effects[materialGroup] +
+          (material.name === 'Matéria vermelha' ? ' O usuário sofre –2 em perícias de Carisma, exceto Intimidação.' : '') +
+          ` Adicional de T$ ${gp(material.prices[materialIndex])}.`,
+        source: basic + ' · pp. 166–168',
+      })) : [];
+  if (armor || shield || focus) specialMaterials.push({
+    name: 'Material especial · Couro de dragão', source: basic + ' · p. 311',
+    effect: focus ? 'Por 1 PM, +1 de dano por dado em magia do tipo do sopro.' :
+      `+${heavy ? 2 : 1} na Defesa, RD ${heavy ? 20 : 10} contra o tipo do sopro e resistência a magia +${heavy ? 5 : 2}.`,
+  });
+  const supplementaryMaterialPrices: Record<string, number[]> = {
+    'Casco de monstro': [750, 750, 6000, 750, 6000],
+    Lanajuste: [600, 1500, 3000, 1500, 3000],
+    Prata: [600, 1500, 3000, 1500, 400],
+  };
+  if (weapon || armor || shield || focus) specialMaterials.push(...upgradesFrom(`
+Casco de monstro|${weapon ? 'Conta como arma primitiva.' : focus ? 'Ao lançar magia, RD 5 contra o próximo dano até a próxima rodada.' : 'Reduz a penalidade em 1. Em armaduras pesadas, permite até 1 ponto de Des na Defesa.'} Um item mundano de casco sofre +1 por dado de impacto.
+Couraça de kaiju|${weapon ? 'Aumenta o dano um passo. Por 2 PM, ignora efeitos que reduzem o dano do ataque, exceto RD.' : focus ? 'Por 2 PM, ignora efeitos que reduzem o dano da magia, exceto RD e resistências da própria magia.' : `RD ${heavy ? 20 : 10}/mágico.`}
+${armor || focus ? 'Couro de bulette|' + (focus ? 'Rerrole resultados 1 no dano de magias de ácido.' : `Escavação com metade do deslocamento e redução de ácido ${heavy ? 10 : 5}.`) : ''}
+${!weapon || /corte|perfuração/i.test(damageType ?? '') ? 'Cristal de sol|' + (weapon ? '+2 de dano de fogo.' : focus ? 'Por 1 PM, a magia de fogo incendeia quem falhar na resistência ou aumenta as chamas em +1d6.' : 'Role dois dados e use o melhor em resistências contra frio.') : ''}
+Lanajuste|${weapon ? 'Ignora penalidades de combate submerso e pode ser usada por devotos do Oceano.' : focus ? 'Rerrole resultados 1 no dano de magias de corte.' : `Redução de corte ${heavy ? 10 : 5}.`}
+Pena de kraken|${weapon ? 'Aumenta o dano dois passos em críticos, antes da multiplicação.' : focus ? 'Bônus numérico do esotérico aumenta em +1.' : `Quem errar um ataque corpo a corpo perde ${heavy ? 10 : 5} PV.`}
+Prata|${weapon ? '+2 de dano em espíritos e mortos-vivos e conta como arma mágica contra eles.' : focus ? '+2 de dano de magias em espíritos e mortos-vivos.' : `RD ${heavy ? 10 : 5} contra espíritos e mortos-vivos.`} Pode ser combinada com outro material, contando separadamente.
+Quitina Razza|${weapon || focus ? 'Ao obter o máximo em dado de dano básico, role um dado extra. Repita se obtiver o máximo novamente.' : `+${heavy ? 2 : 1} na Defesa e +${heavy ? 5 : 2} em Percepção.`}
+`.replace(/^\s*\n/gm, '')).map(rule => ({
+    ...rule, name: 'Material especial · ' + rule.name, source: 'Ameaças de Arton · pp. 399–401',
+    surcharge: supplementaryMaterialPrices[rule.name]?.[materialIndex],
+  })));
+  return [
+    ...[...superiorCommon, ...(weapon ? superiorWeapons : armor || shield ? superiorArmor : focus ? superiorFocus : []),
+      ...(tool || clothing ? modifiesSkill ? [{ name: 'Aprimorado', effect: '+1 na perícia modificada pelo item.' }] : [] : []),
+    ].map(rule => ({ ...rule, source: basic + ' · pp. 164–168' })),
+    ...supplemental, ...specialMaterials,
+  ];
+}
+
+export function availableInventoryUpgrades(mode: MasterItemMode, item: Entry, names: string[]) {
+  return inventoryUpgradePool(mode, item).filter(rule =>
+    upgradeAllowed(item, rule, names) && (rule.name === 'Material especial · Prata' ||
+      !rule.name.startsWith('Material especial · ') ||
+      !names.some(name => name.startsWith('Material especial · ') && name !== 'Material especial · Prata')))
+    .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
 }
 
 const wealth: { tiers: number[]; dice: string; names: string[] }[] = [

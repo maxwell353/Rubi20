@@ -79,7 +79,7 @@ export const groupRoles: GroupRole[] = [
 ];
 
 export function optionalRuleEntry(name: string, type: 'Complicação' | 'Papel de grupo', description: string): Entry {
-  return { id: `optional:${type}:${name}`, fields: { name, type, category: type, description, activation: 'Passiva',
+  return { id: `optional:${type}:${name}`, fields: { name, type, category: type, description,
     source: type === 'Complicação' ? 'Heróis de Arton · pp. 282–287' : 'Heróis de Arton · pp. 294–295' } };
 }
 

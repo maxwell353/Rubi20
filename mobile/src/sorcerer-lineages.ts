@@ -31,7 +31,7 @@ export const sorcererLineages: Record<string, [basic: string, improved: string, 
 
 function lineagePower(id: string, name: string, description: string): PowerChoice {
   return choiceFromEntry({ id, fields: {
-    name, description, category: 'Habilidade de classe', type: 'Classe', group: 'Arcanista', activation: 'Passiva',
+    name, description, category: 'Habilidade de classe', type: 'Classe', group: 'Arcanista',
   } });
 }
 

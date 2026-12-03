@@ -18,6 +18,11 @@ export type Build = {
   steps: Partial<Record<number, BuildStep>>;
   setup?: BuildSetup;
 };
+export type BuildGuide = Pick<Build, 'name' | 'trained' | 'steps'>;
+
+export function buildGuide({ name, trained, steps }: Build): BuildGuide {
+  return { name, trained, steps };
+}
 
 export const emptyStep: BuildStep = { abilities: '', spells: '', equipment: '', notes: '' };
 export const emptyBuild: Build = {
@@ -112,6 +117,6 @@ export function setupBuild(build: Build, setup: BuildSetup): Build {
       [key, setup.profile.attributes[key] - (setup.profile.racialModifiers?.[key] ?? 0)])) as Build['scores'] };
 }
 
-export function buildSuggestions(build: Build, current: number, target: number) {
+export function buildSuggestions(build: BuildGuide, current: number, target: number) {
   return Object.entries(build.steps).filter(([level, step]) => step && Number(level) > current && Number(level) <= target);
 }

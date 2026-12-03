@@ -34,22 +34,27 @@ import { originBenefits } from './src/origin-benefits';
 import { originDetails } from './src/origin-details';
 import { duendeGiftGroups, emptyRaceSelection, racialEffects, racialGroups, rollDuende } from './src/race-rules';
 import type { RaceSelection } from './src/race-rules';
-import { abilityCost, adjustCombatResource, adjustResource, attackTest, availableResource, catalog, conditions, criticalDamage, criticalProfile, dice, fields, formatNaturalRoll, infoFields, isCriticalHit, isList, resourceDefinitions, roll, sections, spendAbility } from './src/sheet';
+import { abilityCost, adjustCombatResource, adjustResource, attackTest, availableResource, catalog, conditions, criticalDamage, criticalProfile, dice, fields, formatNaturalRoll, hasAbilityResourceCost, infoFields, isCriticalHit, isList, resourceDefinitions, roll, sections, spendAbility } from './src/sheet';
 import type { Entry, ListSection, Resource, Section } from './src/sheet';
-import { attributes, craftSpecialties, defaultProfile, isCraft, signed, sizes, skillRestrictions, skills, skillTotal } from './src/skills';
+import { attributes, craftSpecialties, defaultProfile, effectiveAttribute, isCraft, signed, sizes, skillRestrictions, skills, skillTotal } from './src/skills';
+import { equippedModifiers, parseEquipmentModifiers } from './src/equipment-modifiers';
+import { equippedWeaponAttack, weaponGripLabel } from './src/character-attacks';
+import type { WeaponAttackAdjustments } from './src/character-attacks';
 import type { Attribute, Skill, SkillPart, SkillProfile, SkillValue } from './src/skills';
 import { skillHelp } from './src/skillHelp';
+import { conditionDetails } from './src/condition-details';
+import { characterConditionEffects, speedWithConditions } from './src/condition-effects';
 import { partnerDetails, partnerGroups, partnerRanks } from './src/partners';
 import { inventoryCategories, withInventoryDescription } from './src/inventoryCatalog';
 import { spellCost, spellDice, spellEnhancements } from './src/spellCasting';
 import { castingAttributes, combatProfile, resolveCombat } from './src/combatProfile';
 import type { Combat } from './src/combatProfile';
-import { referenceAbilityCost } from './src/abilityCost';
+import { referenceAbilityCost, referenceAbilityHasAction } from './src/abilityCost';
 import { complications, complicationSkillModifiers, groupRoles, optionalRuleEntry } from './src/creation-optional-rules';
 import { creationCombat } from './src/creation-combat';
 import { equipmentById, equipmentPrice, equipmentSkillPenalties, equippedStartingItems, requiresEquipmentAdaptation, startingEquipmentCatalog, startingEquipmentCategories, startingKit, startingWealth } from './src/starting-equipment';
-import { buildSuggestions, emptyBuild, emptyStep, parseBuild, sampleBuild, setupBuild } from './src/builds';
-import type { Build, BuildStep } from './src/builds';
+import { buildGuide, buildSuggestions, emptyBuild, emptyStep, parseBuild, sampleBuild, setupBuild } from './src/builds';
+import type { Build, BuildGuide, BuildStep } from './src/builds';
 import { bestiary, bestiaryRole } from './src/bestiary';
 import type { Creature, ThreatAttack, ThreatCondition, ThreatPower, ThreatRoll } from './src/bestiary';
 import { attackAverage, attackText, creatureAttributes, damageTypes, diceAverage, movementSuggestions, movementTypes, resistances, strengthNames,
@@ -64,13 +69,20 @@ import { campaignModels, divineFavor, divinePointRules, instantiateCampaignModel
 import type { CampaignChapter } from './src/campaignModels';
 import { describeSpecific, generateItem, masterItems, masterItemTypes, masterSpecificItems,
   rewardLevels, rollTreasures, treasureChallenge } from './src/masterLoot';
-import type { LootResult, TreasureMultiplier } from './src/masterLoot';
+import type { LootResult, MasterItemMode, TreasureMultiplier } from './src/masterLoot';
+import {
+  addInventoryUpgrade, appliedInventoryUpgrades, applyInventoryUpgrades, editableInventoryItem, formatTibars,
+  inventoryUpgradeChoices, inventoryUpgradeDetailLabel, payInventoryUpgrade, removeInventoryUpgrade, suggestedUpgradeCost,
+  tibarBalance, upgradeCostInCopper, upgradeLabels, withInventoryUpgradeName,
+} from './src/inventory-upgrades';
 
 const ruby = require('./assets/rubi-da-virtude.png');
 const colors = { bg: '#140D21', card: '#241636', ink: '#F9EDF9', muted: '#CDB9DD', border: '#493458', accent: '#E6B58A', selected: '#3A2251' };
 const legacySheetKey = 'rubi20.sheet.v1';
 const charactersKey = 'rubi20.characters.v1';
 const serif = Platform.OS === 'ios' ? 'Georgia' : 'serif';
+const diceHistoryLimit = 10;
+type DiceRoll = { title: string; value: string };
 
 type Sheet = {
   lists: Partial<Record<ListSection, Entry[]>>;
@@ -81,13 +93,14 @@ type Sheet = {
   inventory: Record<string, string>;
   spells: Record<string, string>;
   combat?: Combat;
+  diceHistory?: DiceRoll[];
 };
 const initial: Sheet = { lists: {}, conditions: [], skills: {}, info: {}, inventory: {}, spells: {} };
 type Draft = { section: ListSection; id?: string; values: Record<string, string> };
 type Page = 'home' | Section;
 type Icon = keyof typeof Ionicons.glyphMap;
 type Identity = { name: string; race?: string; raceSelection?: RaceSelection; characterClass?: string; classLevels?: string[]; origin?: string; deity?: string; duyshidakk?: boolean; blessedPatron?: string; photo?: string };
-type Character = Identity & { id: string; sheet: Sheet; build?: Build };
+type Character = Identity & { id: string; sheet: Sheet; buildGuide?: BuildGuide };
 type StartingGear = { items: Entry[]; wealth: number; combat: Combat; spells: Entry[]; spellAttribute?: string;
   baseScores: SkillProfile['attributes']; };
 const identityFields = [
@@ -108,11 +121,26 @@ type Destination = (typeof destinations)[number]['id'];
 const homeOnlyDestinations: Destination[] = ['builds', 'bestiary'];
 const characterTabs = [
   { id: 'home', title: 'Home', icon: 'home-outline' },
-  { id: 'attacks', title: 'Combate', icon: 'flash-outline' },
+  { id: 'combat', title: 'Combate', icon: 'flash-outline' },
+  { id: 'skills', title: 'Perícias', icon: 'compass-outline' },
   { id: 'abilities', title: 'Habilidades', icon: 'star-outline' },
   { id: 'spells', title: 'Magias', icon: 'sparkles-outline' },
-  { id: 'inventory', title: 'Inventário', icon: 'briefcase-outline' },
 ] as const;
+const characterHomeActions = [
+  ...sections.filter(section => section.id !== 'inventory' && !characterTabs.some(tab => tab.id === section.id)),
+  { id: 'advance', title: 'Subir de nível', icon: 'trending-up-outline' },
+  sections.find(section => section.id === 'inventory')!,
+] as const;
+const abilityFilters = ['Classe', 'Raça', 'Combate', 'Origem', 'Concedido', 'Magia', 'Destino', 'Tormenta', 'Grupo', 'Distinção'];
+
+function abilityFilterType({ fields }: Entry) {
+  if (fields.type === 'Racial' || fields.type === 'Raça') return 'Raça';
+  if (fields.type) return fields.type;
+  if (fields.category === 'Habilidade de raça') return 'Raça';
+  if (fields.category === 'Habilidade de classe') return 'Classe';
+  if (fields.category === 'Habilidade de origem') return 'Origem';
+  return undefined;
+}
 
 function BottomMenu<T extends string>({ items, selected, navigate }: {
   items: readonly { id: T; title: string; icon: Icon }[]; selected: string; navigate: (id: T) => void;
@@ -147,9 +175,9 @@ function Action({ icon, label, onPress, disabled = false }: { icon: Icon; label:
     accessibilityState={{ disabled }} disabled={disabled} onPress={onPress}><Ionicons name={icon} size={21} color={colors.accent} /></Pressable>;
 }
 
-function Chip({ label, active, onPress }: { label: string; active?: boolean; onPress: () => void }) {
-  return <Pressable accessibilityRole="button" accessibilityState={{ selected: !!active }} onPress={onPress}
-    style={[s.chip, active && s.selected]}><Text style={[s.label, active && s.gold]}>{label}</Text></Pressable>;
+function Chip({ label, active, disabled, onPress }: { label: string; active?: boolean; disabled?: boolean; onPress: () => void }) {
+  return <Pressable accessibilityRole="button" accessibilityState={{ selected: !!active, disabled }} disabled={disabled} onPress={onPress}
+    style={[s.chip, active && s.selected, disabled && s.disabled]}><Text style={[s.label, active && s.gold]}>{label}</Text></Pressable>;
 }
 
 function Field({ label, value, onChange, multiline = false, autoFocus = false }: {
@@ -478,18 +506,31 @@ function acquisitionLabel({ acquiredLevel, acquiredClass, acquiredClassLevel, ac
   return (acquisition === 'choice' ? 'Escolhido' : 'Recebido') + ' no ' + level + classLevel;
 }
 
+const schoolEntryPrefix = 'Escola de magia · ';
+
+function schoolSummary(id: string, schools: Entry[]): Entry {
+  const { fields } = schools[0];
+  const commonHistory = schools.every(school => acquisitionLabel(school.fields) === acquisitionLabel(fields));
+  const names = schools.map(school => school.fields.name.slice(schoolEntryPrefix.length));
+  return { id, fields: {
+    ...fields,
+    name: `Escolas de magia · ${fields.group}`,
+    schoolNames: names.join(' · '),
+    acquiredLevel: commonHistory ? fields.acquiredLevel : '',
+    description: schools.map((school, index) => [
+      names[index], school.fields.description, !commonHistory && acquisitionLabel(school.fields),
+    ].filter(Boolean).join('\n')).join('\n\n'),
+  } };
+}
+
 function AbilityDetails({ entry }: { entry: Entry }) {
   const { fields: values } = entry;
   const cost = abilityCost(entry);
   return <View style={s.card}>
-    <Text style={s.caption}>{[values.category, values.type, values.group, values.activation].filter(Boolean).join(' · ')}</Text>
-    {!!values.acquiredLevel && <View style={s.field}>
-      <Text style={s.label}>Histórico</Text>
-      <Text style={s.caption}>{acquisitionLabel(values)}</Text>
-    </View>}
-    {values.activation !== 'Passiva' && <Text style={s.gold}>
+    <Text style={s.caption}>{[values.category, values.type, values.group].filter(Boolean).join(' · ')}</Text>
+    {hasAbilityResourceCost(entry) && <Text style={s.gold}>
       {values.costMode === 'Conforme o efeito' ? 'Custo conforme o efeito escolhido' :
-        cost ? (cost.mp || cost.hp ? `Custo · ${cost.mp} PM · ${cost.hp} PV` : 'Sem gasto de PM ou PV') : 'Revise o custo na ficha'}
+        cost && `Custo · ${cost.mp} PM · ${cost.hp} PV`}
     </Text>}
     {!!values.execution && <Text style={s.label}>{values.execution}</Text>}
     {!!values.requirements && <><Text style={s.label}>Pré-requisitos</Text><Text selectable style={s.helpSummary}>{values.requirements}</Text></>}
@@ -497,6 +538,7 @@ function AbilityDetails({ entry }: { entry: Entry }) {
     {!!values.description && values.description.split(/\n\n+/).map((paragraph, index) =>
       <Text key={index} selectable style={s.helpSummary}>{paragraph}</Text>)}
     {!!values.source && <Text style={s.caption}>{values.source}</Text>}
+    {!!values.acquiredLevel && <Text style={s.caption}>{acquisitionLabel(values)}</Text>}
   </View>;
 }
 
@@ -505,14 +547,15 @@ function withAbilityCostRule(entry: Entry): Entry {
   return { ...entry, fields: { ...entry.fields, costMode: referenceAbilityCost(entry.fields.description).costMode } };
 }
 
-function AbilityUse({ entry, combat, confirm, close }: {
-  entry: Entry; combat: Combat; confirm: (cost: { hp: number; mp: number }) => void; close: () => void;
+function AbilityUse({ entry, combat, confirm, close, manaSurcharge = 0 }: {
+  entry: Entry; combat: Combat; confirm: (cost: { hp: number; mp: number }) => void; close: () => void; manaSurcharge?: number;
 }) {
   const variable = entry.fields.costMode === 'Conforme o efeito';
   const [pm, setPM] = useState(entry.fields.mana ?? '');
   const [pv, setPV] = useState(entry.fields.health ?? '');
   const submitted = useRef(false);
-  const cost = abilityCost({ ...entry, fields: { ...entry.fields, mana: pm, health: pv } });
+  const baseCost = abilityCost({ ...entry, fields: { ...entry.fields, mana: pm, health: pv } });
+  const cost = baseCost && { ...baseCost, mp: baseCost.mp + manaSurcharge };
   const valid = !!cost && (!variable || !!(pm.trim() || pv.trim())) && !!spendAbility(combat, cost);
   return <Overlay title={entry.fields.name} close={close}>
     <AbilityDetails entry={entry} />
@@ -525,6 +568,7 @@ function AbilityUse({ entry, combat, confirm, close }: {
         </View>
       </>}
       <Text style={s.caption}>Disponível · {availableResource(combat, 'mp')} PM · {availableResource(combat, 'hp')} PV</Text>
+      {!!manaSurcharge && <Text style={s.caption}>Alquebrado · +{manaSurcharge} PM</Text>}
       {!!cost && (pm.trim() || pv.trim() || !variable) && <Text style={s.gold}>Custo deste uso · {cost.mp} PM · {cost.hp} PV</Text>}
       {!!cost && !spendAbility(combat, cost) && <Text style={s.caption}>Recursos insuficientes.</Text>}
       <Pressable accessibilityRole="button" disabled={!valid} style={[s.primary, !valid && s.disabled]} onPress={() => {
@@ -536,9 +580,10 @@ function AbilityUse({ entry, combat, confirm, close }: {
   </Overlay>;
 }
 
-function SpellCast({ spell, level, classLevel, characterClass, mana, partners, equipment, confirm, close, extraRolls }: {
+function SpellCast({ spell, level, classLevel, characterClass, mana, partners, equipment, confirm, close, extraRolls, manaSurcharge = 0, poorCasting }: {
   spell: Entry; level: number; classLevel?: number; characterClass?: string; mana: number; partners: Entry[]; equipment: Entry[];
   confirm: (cost: number) => boolean | Promise<boolean>; close: () => void; extraRolls?: ThreatRoll[];
+  manaSurcharge?: number; poorCasting?: boolean;
 }) {
   const [counts, setCounts] = useState<number[]>([]);
   const [casterLevel, setCasterLevel] = useState(String(classLevel ?? level));
@@ -570,8 +615,8 @@ function SpellCast({ spell, level, classLevel, characterClass, mana, partners, e
   const reduced = adept?.fields.rank === 'Mestre' ? 1 + amount : Math.max(adept ? 1 : 0, amount);
   const base = Number(spell.fields.mana);
   const extras = upgrades.reduce((sum, option, index) => sum + option.cost * (counts[index] ?? 0), 0);
-  const limit = Number(otherSource ? level : casterLevel) + Number(limitBonus);
-  const cost = spellCost(base, extras, trick, reduced, limit);
+  const limit = Number(otherSource ? level : casterLevel) + Number(limitBonus) + (Number(item?.fields.upgradeSpellLimit) || 0);
+  const cost = spellCost(trick ? manaSurcharge : base + manaSurcharge, extras, trick && !manaSurcharge, reduced, limit);
   const invalidBase = !/^\d{1,4}$/.test(spell.fields.mana?.trim() ?? '');
   const invalidSettings = (!otherSource && (!/^\d{1,2}$/.test(casterLevel) || Number(casterLevel) < 1 || Number(casterLevel) > (classLevel ?? level))) ||
     !/^\d{0,2}$/.test(limitBonus) || !/^\d{0,4}$/.test(discount);
@@ -615,7 +660,9 @@ function SpellCast({ spell, level, classLevel, characterClass, mana, partners, e
           const conflict = others.some(picked => picked.trick || picked.exclusive || option.trick || option.exclusive ||
             option.changes.some(change => picked.changes.includes(change)));
           const blocked = conflict || !!(option.circle && (otherSource || option.circle > parseInt(maxCircle, 10)));
-          const nextCost = spellCost(base, extras + option.cost, option.trick || trick, reduced, limit);
+          const nextTrick = option.trick || trick;
+          const nextCost = spellCost(nextTrick ? manaSurcharge : base + manaSurcharge, extras + option.cost,
+            nextTrick && !manaSurcharge, reduced, limit);
           const canAdd = !blocked && (!count || option.repeatable) && count < 100 && nextCost.withinLimit;
           return <View key={index} style={s.row}>
             <View style={s.grow}>
@@ -656,6 +703,8 @@ function SpellCast({ spell, level, classLevel, characterClass, mana, partners, e
     </>}
     <View style={s.card}>
       <Text style={s.cardTitle}>{paid ? 'Magia lançada' : 'Resumo do lançamento'}</Text>
+      {!!manaSurcharge && <Text style={s.caption}>Alquebrado · +{manaSurcharge} PM</Text>}
+      {poorCasting && <Text style={s.caption}>Surdo · Resolva o teste de conjuração em condição ruim antes de confirmar.</Text>}
       <Text style={s.label}>{trick ? 'Truque' : `Base ${base || 0} PM + aprimoramentos ${extras} PM − redução ${cost.subtotal - cost.payable} PM`}</Text>
       <Text style={s.gold}>Custo final · {cost.payable} PM</Text>
       {!paid && <Text style={s.caption}>Disponível · {mana} PM</Text>}
@@ -826,7 +875,7 @@ function ThreatPowerEditor({ spells, items, change, unfinished }: {
           const values = item.fields;
           const execution = (values.casting || values.execution || '').toLowerCase();
           const action = threatActions.find(option => execution.includes(option.toLowerCase())) ??
-            (values.activation === 'Passiva' ? 'Passiva' : 'Padrão');
+            (spells || referenceAbilityHasAction(values.description ?? '') ? 'Padrão' : 'Passiva');
           const spellNotes = spells ? ['range', 'target', 'area', 'targetOrArea', 'effect', 'duration', 'resistance']
             .map((key, i) => values[key] && `${['Alcance', 'Alvo', 'Área', 'Alvo ou área', 'Efeito', 'Duração', 'Resistência'][i]} · ${values[key]}`)
             .filter(Boolean) : [];
@@ -1153,19 +1202,25 @@ function ThreatEffects({ effects }: { effects?: ThreatCondition[] }) {
     [item.name, item.duration].filter(Boolean).join(' · ')).join(', ')}</Text>;
 }
 
-function ThreatDice({ label, expression }: { label: string; expression: string }) {
+function ThreatDice({ label, expression, onRoll }: { label: string; expression: string; onRoll?: (value: string) => void }) {
   const [result, setResult] = useState<string>();
   return <View style={s.inline}>
     <View style={s.grow}>
       <Text style={s.caption}>{label} · {expression}</Text>
       {!!result && <Text accessibilityLiveRegion="polite" style={s.gold}>{result}</Text>}
     </View>
-    <Action icon="dice-outline" label={`Rolar ${label}`} onPress={() => setResult(roll(expression) ?? 'Expressão de dados inválida.')} />
+    <Action icon="dice-outline" label={`Rolar ${label}`} onPress={() => {
+      const outcome = roll(expression);
+      setResult(outcome ?? 'Expressão de dados inválida.');
+      if (outcome) onRoll?.(outcome);
+    }} />
   </View>;
 }
 
-function AttackRollPanel({ test, damage, critical, margin, multiplier }: {
+function AttackRollPanel({ test, damage, critical, margin, multiplier, manualAttackBonus = 0, onRoll }: {
   test: string; damage: string; critical: string; margin: number; multiplier: number;
+  manualAttackBonus?: number;
+  onRoll?: (entry: DiceRoll) => void;
 }) {
   const [attack, setAttack] = useState<{ natural: number; attempt: number }>();
   const [hitConfirmed, setHitConfirmed] = useState(false);
@@ -1178,20 +1233,22 @@ function AttackRollPanel({ test, damage, critical, margin, multiplier }: {
     {!!damage && <Text style={s.caption}>Margem de ameaça {margin === 20 ? '20' : `${margin}–20`} · Crítico ×{multiplier}</Text>}
     <View style={s.inline}>
       <View style={s.grow}>
-        <Text style={s.caption}>Ataque · {test}</Text>
+        <Text style={s.caption}>Ataque · {test}{test && !!manualAttackBonus ? signed(manualAttackBonus) : ''}</Text>
         {natural !== undefined && <Text accessibilityLiveRegion="polite" style={s.gold}>
-          {formatNaturalRoll(natural, bonus)}{isCritical ? ' · Crítico' : natural === 1 ? ' · Falha automática' : threat ? ' · Ameaça de crítico' : ''}
+          {formatNaturalRoll(natural, bonus, manualAttackBonus)}{isCritical ? ' · Crítico' : natural === 1 ? ' · Falha automática' : threat ? ' · Ameaça de crítico' : ''}
         </Text>}
       </View>
       <Action icon="dice-outline" label="Rolar ataque" disabled={!test} onPress={() => {
         const natural = 1 + Math.floor(Math.random() * 20);
         setAttack(previous => ({ natural, attempt: (previous?.attempt ?? 0) + 1 }));
         setHitConfirmed(false);
+        onRoll?.({ title: 'Ataque', value: formatNaturalRoll(natural, bonus, manualAttackBonus) });
       }} />
     </View>
     {threat && natural !== 20 && <Chip label="Confirmar acerto contra a Defesa" active={hitConfirmed}
       onPress={() => setHitConfirmed(value => !value)} />}
-    {!!expression && <ThreatDice key={`${attack?.attempt}:${expression}`} label={isCritical ? 'Dano crítico' : 'Dano'} expression={expression} />}
+    {!!expression && <ThreatDice key={`${attack?.attempt}:${expression}`} label={isCritical ? 'Dano crítico' : 'Dano'} expression={expression}
+      onRoll={value => onRoll?.({ title: isCritical ? 'Dano crítico' : 'Dano', value })} />}
   </View>;
 }
 
@@ -1390,7 +1447,7 @@ function BuildStepDetails({ step }: { step: BuildStep }) {
   </View> : null)}</>;
 }
 
-function BuildGuidance({ build, current, target }: { build: Build; current: number; target: number }) {
+function BuildGuidance({ build, current, target }: { build: BuildGuide; current: number; target: number }) {
   const suggestions = buildSuggestions(build, current, target);
   const [expanded, setExpanded] = useState(current > 0);
   return <View style={s.card}>
@@ -1693,7 +1750,9 @@ function CharacterEditor({ character, save, close, advance = false, forBuild = f
     const index = assignments[key];
     return index === undefined ? '' : String(rolls[index].score);
   });
-  const missingIdentity = identityFields.filter(({ key }) => (key !== 'deity' || needsDevotion(identity.characterClass)) && !identity[key]?.trim());
+  const missingIdentity = identityFields.filter(({ key }) =>
+    ((key !== 'deity' || needsDevotion(identity.characterClass)) && !identity[key]?.trim()) ||
+    (key === 'race' && !character && identity.race === 'Qareen' && !effects.complete));
   const canAdvance = !busy && missingIdentity.length === 0;
   const attributesComplete = scores.every(integer);
   const training = identity.characterClass ? classTraining[identity.characterClass] : undefined;
@@ -2006,7 +2065,7 @@ function CharacterEditor({ character, save, close, advance = false, forBuild = f
         const devotion = collectiveDevotions[identity.deity];
         acquiredPowers.push({ id: 'devoção:' + identity.deity, fields: {
           name: identity.deity, description: devotion.description + ' ' + devotion.obligations,
-          category: 'Devoção', activation: 'Passiva', ...acquisitionFields(1, 'choice'),
+          category: 'Devoção', ...acquisitionFields(1, 'choice'),
         } });
       }
       let finalSize = size;
@@ -2025,8 +2084,8 @@ function CharacterEditor({ character, save, close, advance = false, forBuild = f
           skillValues[choice.skillBonus] = { ...current, other: (current.other ?? 0) + (choice.skillBonusAmount ?? 2) };
         }
         if (choice.school && choice.schoolClass) acquiredPowers.push({
-          id: choice.id, fields: { name: `Escola de magia · ${choice.school}`, type: 'Classe', group: choice.schoolClass,
-            category: 'Habilidade de classe', description: choice.description, activation: 'Passiva', ...history },
+          id: choice.id, fields: { name: schoolEntryPrefix + choice.school, type: 'Classe', group: choice.schoolClass,
+            category: 'Habilidade de classe', description: choice.description, ...history },
         });
         if (choice.ability) acquiredPowers.push({
           ...choice.ability, id: advance ? `progression:${level}:${index}:${choice.ability.id}` : `creation:${index}:${choice.ability.id}`,
@@ -2457,10 +2516,13 @@ function CharacterEditor({ character, save, close, advance = false, forBuild = f
   }
 
   const priceLabel = (value: number) => `T$ ${value.toLocaleString('pt-BR')}`;
-  const equipmentCaption = ({ fields }: Entry) => [fields.subcategory || fields.proficiency || fields.category,
+  const equipmentCaption = (item: Entry) => {
+    const { fields } = item;
+    return [fields.subcategory || fields.proficiency || fields.category,
     fields.damage && `Dano ${fields.damage}`, fields.defense && `Defesa ${fields.defense}`,
     fields.penalty && `Penalidade de armadura ${fields.penalty}`,
-    fields.space && `${fields.space} espaços`].filter(Boolean).join(' · ');
+    weaponGripLabel(item), fields.space && `${fields.space} espaços`].filter(Boolean).join(' · ');
+  };
   if (equipmentPicker) {
     const shopping = equipmentPicker === 'shop';
     const slot = kitChoices.find(item => item.id === equipmentPicker);
@@ -2543,7 +2605,7 @@ function CharacterEditor({ character, save, close, advance = false, forBuild = f
     }
   }
   return <Overlay title={formTitle} contentKey={step} close={back}>
-    {advance && character?.build && <BuildGuidance build={character.build} current={profile.level} target={level} />}
+    {advance && character?.buildGuide && <BuildGuidance build={character.buildGuide} current={profile.level} target={level} />}
     {preset && ['identity', 'skills', 'powers', 'equipment'].includes(step) &&
       <BuildGuidance build={preset.build} current={0} target={level} />}
     {showIdentity && <>
@@ -2894,15 +2956,100 @@ function characterCombatDefaults(character: Character, sheet: Sheet) {
   return combatProfile(character, sheet.skillProfile ?? defaultProfile, sheet.lists.inventory ?? [], sheet.spells, sheet.lists.abilities ?? []);
 }
 
+const upgradeButtonColors = {
+  superior: { background: colors.accent, border: colors.accent, text: colors.bg },
+  magic: { background: '#BEA0ED', border: '#BEA0ED', text: colors.bg },
+  cancel: { background: colors.selected, border: '#A88EBF', text: colors.ink },
+};
+
+function InventoryUpgradeButton({ label, tone, disabled, onPress }: {
+  label: string; tone: keyof typeof upgradeButtonColors; disabled?: boolean; onPress: () => void;
+}) {
+  const palette = upgradeButtonColors[tone];
+  return <Pressable accessibilityRole="button" accessibilityState={{ disabled: !!disabled }}
+    disabled={disabled} onPress={onPress} style={({ pressed }) => [
+      s.upgradeButton, { backgroundColor: palette.background, borderColor: palette.border },
+      pressed && s.upgradeButtonPressed, disabled && s.disabled,
+    ]}>
+    <Text style={[s.upgradeButtonText, { color: palette.text }]}>{label}</Text>
+  </Pressable>;
+}
+
+function InventoryUpgradePicker({ item, mode, wallet, apply }: {
+  item: Entry; mode: MasterItemMode; wallet: Sheet['inventory'];
+  apply: (change: (entry: Entry) => Entry | undefined, cost: number) => void;
+}) {
+  const [query, setQuery] = useState('');
+  const [choice, setChoice] = useState<string>();
+  const [detail, setDetail] = useState('');
+  const [costText, setCostText] = useState('');
+  const options = inventoryUpgradeChoices(item, mode);
+  const visible = choice ? options.filter(rule => rule.name === choice) :
+    options.filter(rule => simplify(rule.name).includes(simplify(query.trim())));
+  const detailLabel = choice ? inventoryUpgradeDetailLabel(choice) : undefined;
+  const applied = appliedInventoryUpgrades(item).filter(upgrade => upgrade.mode === mode);
+  const balance = tibarBalance(wallet);
+  const cost = upgradeCostInCopper(costText);
+  const payable = cost === 0 || (cost !== undefined && balance !== undefined && cost <= balance);
+  return <>
+    {!choice && !!applied.length && <View style={s.card}>
+      <Text style={s.cardTitle}>{mode === 'magic' ? 'Encantamentos aplicados' : 'Melhorias aplicadas'}</Text>
+      {applied.map(upgrade => <View key={upgrade.name} style={s.row}>
+        <Text style={[s.label, s.grow]}>{[upgrade.name, upgrade.detail].filter(Boolean).join(' · ')}</Text>
+        <Action icon="remove-circle-outline" label={`Remover ${upgrade.name}`} onPress={() => {
+          const updated = removeInventoryUpgrade(item, mode, upgrade.name);
+          if (updated) apply(entry => removeInventoryUpgrade(entry, mode, upgrade.name), 0);
+          else Alert.alert('Pré-requisito', 'Remova primeiro a melhoria ou o encanto que depende desta opção.');
+        }} />
+      </View>)}
+    </View>}
+    {!choice && !!options.length && <Field label={mode === 'magic' ? 'Pesquisar encantamento' : 'Pesquisar melhoria'} value={query} onChange={setQuery} />}
+    {visible.map(rule => <View key={rule.name} style={s.card}>
+      <Text style={s.cardTitle}>{rule.name}</Text>
+      <Text style={s.helpSummary}>{rule.effect}</Text>
+      {!!rule.source && <Text style={s.caption}>{rule.source}</Text>}
+      {choice === rule.name ? <>
+        {!!detailLabel && <Field label={detailLabel} value={detail} onChange={setDetail} />}
+        <Field label="Custo total (T$)" value={costText} onChange={setCostText} />
+        {balance !== undefined && <Text style={s.caption}>Saldo disponível · T$ {formatTibars(balance)}</Text>}
+        {cost === undefined ? <Text style={s.caption}>Informe um custo válido em tibares.</Text> :
+          !payable ? <Text style={s.caption}>{balance === undefined ? 'Confira os valores de tibares no inventário.' : 'Saldo insuficiente.'}</Text> :
+            balance !== undefined && <Text style={s.caption}>Saldo após o pagamento · T$ {formatTibars(balance - cost)}</Text>}
+        <View style={s.wrap}>
+          <InventoryUpgradeButton tone={mode} label="Confirmar e aplicar" disabled={!payable || (!!detailLabel && !detail.trim())} onPress={() => {
+            if (cost === undefined || !payable) return;
+            const change = (entry: Entry) => addInventoryUpgrade(entry, mode, rule.name, detail);
+            if (change(item)) apply(change, cost);
+            else Alert.alert('Confira o campo', 'Informe uma opção válida para este item.');
+          }} />
+          <InventoryUpgradeButton tone="cancel" label="Cancelar" onPress={() => setChoice(undefined)} />
+        </View>
+      </> : <InventoryUpgradeButton tone={mode} label={mode === 'magic' ? 'Aplicar encantamento' : 'Aplicar melhoria'} onPress={() => {
+        setChoice(rule.name);
+        setDetail('');
+        setCostText(suggestedUpgradeCost(item, mode, rule).toLocaleString('pt-BR'));
+      }} />}
+    </View>)}
+    {!visible.length && <Text style={s.empty}>{options.length ? 'Nenhuma opção encontrada.' : 'Nenhuma opção disponível para este item.'}</Text>}
+  </>;
+}
+
 function CharacterSheet({ character, setSheet, close, edit, advance }: {
   character: Character; setSheet: (update: (sheet: Sheet) => Sheet) => void; close: () => void; edit: () => void; advance: () => void;
 }) {
   const { name, sheet } = character;
   const [page, setPage] = useState<Page>('home');
+  const [weaponAdjustments, setWeaponAdjustments] = useState<Record<string, WeaponAttackAdjustments>>({});
+  const [inspired, setInspired] = useState(false);
+  const [inspirationText, setInspirationText] = useState('1');
+  const canUseInspiration = (sheet.lists.abilities ?? []).some(entry =>
+    ['inspiracao', 'esgrima magica'].includes(powerKey(entry.fields.name)));
+  const inspiration = inspired && /^\+?[1-9]\d?$/.test(inspirationText.trim()) ? Number(inspirationText) : 0;
   const [draft, setDraft] = useState<Draft>();
   const canSaveDraft = !!draft?.values.name?.trim() &&
     (draft.section !== 'allies' || !!draft.id || !!draft.values.category);
   const [expandedSkill, setExpandedSkill] = useState<Skill>();
+  const [expandedCondition, setExpandedCondition] = useState<keyof typeof conditionDetails>();
   const [skillInfo, setSkillInfo] = useState<{ key: Skill; title: string }>();
   const [skillEdit, setSkillEdit] = useState<{ skill: Skill; part: SkillPart; label: string; text: string; attribute: Attribute }>();
   const [defenseOpen, setDefenseOpen] = useState(false);
@@ -2921,9 +3068,11 @@ function CharacterSheet({ character, setSheet, close, edit, advance }: {
   const [query, setQuery] = useState('');
   const [catalogFilters, setCatalogFilters] = useState<Record<string, string>>({});
   const [catalogLimit, setCatalogLimit] = useState(catalogPageSize);
-  const [catalogItem, setCatalogItem] = useState<Entry>();
+  const [selectedCatalogItem, setCatalogItem] = useState<Entry>();
+  const [inventoryUpgradeMode, setInventoryUpgradeMode] = useState<MasterItemMode>();
   const [expression, setExpression] = useState('');
-  const [result, setResult] = useState<{ title: string; value: string }>();
+  const [result, setResult] = useState<DiceRoll>();
+  const diceHistory = sheet.diceHistory ?? [];
   const savedProfile = sheet.skillProfile ?? defaultProfile;
   const proficiencies = character.characterClass ? initialProficiency(character.characterClass, character.race) : undefined;
   for (const ability of sheet.lists.abilities ?? []) {
@@ -2932,27 +3081,46 @@ function CharacterSheet({ character, setSheet, close, edit, advance }: {
       if (name === 'couraceiro' || name === `proficiencia · ${proficiency}`) proficiencies?.add(proficiency);
     }
   }
-  const profile = sheet.lists.inventory ? {
-    ...savedProfile, ...equipmentSkillPenalties(sheet.lists.inventory, proficiencies),
+  const weaponProficiencies = proficiencies ?? new Set<string>();
+  for (const ability of sheet.lists.abilities ?? []) {
+    const proficiency = powerKey(ability.fields.name).match(/^proficiencia · (.+)$/)?.[1];
+    if (proficiency) weaponProficiencies.add(proficiency);
+  }
+  if (character.race === 'Suraggel' && character.raceSelection?.options['Proficiência de Werra'] === 'Armas marciais')
+    weaponProficiencies.add('armas marciais');
+  const conditionEffects = characterConditionEffects(sheet.conditions);
+  const equipmentProfile = sheet.lists.inventory ? {
+    ...savedProfile, ...equipmentSkillPenalties(sheet.lists.inventory, proficiencies, name),
+    equipment: equippedModifiers(sheet.lists.inventory,
+      (character.classLevels ?? [character.characterClass]).some(name => name === 'Clérigo' || name === 'Frade'),
+      proficiencies?.has('armaduras pesadas')),
   } : savedProfile;
+  const profile = { ...equipmentProfile, conditionEffects };
   function combatDefaults(source: Sheet) {
     return characterCombatDefaults(character, source);
   }
   const defaults = combatDefaults(sheet);
   const combat = resolveCombat(sheet.combat, defaults);
+  const defense = combat.defense + conditionEffects.defense;
+  const combatDefense = defense + (combat.temporary?.defense ?? 0);
+  const speed = speedWithConditions(combat.speed, conditionEffects);
+  const fallenDefense = conditionEffects.fallen ?
+    `Caído · Defesa ${combatDefense - 5} contra ataques corpo a corpo e ${combatDefense + 5} contra ataques à distância.` : '';
   const spellAttribute = sheet.spells.attribute ||
     (defaults.magic ? castingAttributes[defaults.magic] : '');
   const modifierKey = attributes.find(key => [key, castingAttributes[key]].some(value =>
     simplify(value) === simplify(spellAttribute.trim())));
-  const spellModifier = sheet.spells.modifier || (modifierKey ? String(profile.attributes[modifierKey]) : '');
+  const spellModifier = sheet.spells.modifier || (modifierKey ? String(effectiveAttribute(profile, modifierKey)) : '');
   const spellDC = sheet.spells.dc || (spellModifier.trim() && integer(spellModifier) ?
     String(10 + Math.floor(profile.level / 2) + Number(spellModifier)) : '');
-  const usableAbilities = (sheet.lists.abilities ?? []).filter(entry => entry.fields.activation !== 'Passiva').map(withAbilityCostRule);
+  const usableAbilities = (sheet.lists.abilities ?? []).map(withAbilityCostRule).filter(hasAbilityResourceCost);
   const selectedAbility = usableAbilities.find(entry => entry.id === selectedAbilityId);
   const selectedCost = selectedAbility ? abilityCost(selectedAbility) : null;
   const hasSpellcasting = (sheet.lists.abilities ?? []).some(entry => powerKey(entry.fields.name) === 'magias');
   const knownSpells = sheet.lists.spells ?? [];
   const selectedSpell = knownSpells.find(spell => spell.id === selectedSpellId);
+  const equippedWeapons = page === 'combat' ? (sheet.lists.inventory ?? []).filter(({ fields }) =>
+    fields.category === 'Arma' && fields.equipped === 'true' && Number(fields.quantity) !== 0) : [];
 
   function navigate(next: Page) {
     setPage(next);
@@ -2960,6 +3128,7 @@ function CharacterSheet({ character, setSheet, close, edit, advance }: {
     setCatalogFilters({});
     setLibrary(false);
     setCatalogItem(undefined);
+    setInventoryUpgradeMode(undefined);
     setEntryFilter('');
     setResult(undefined);
     setUsedAbility('');
@@ -2977,8 +3146,27 @@ function CharacterSheet({ character, setSheet, close, edit, advance }: {
   const current = sections.find(section => section.id === page);
   const list = page !== 'home' && isList(page) ? page : undefined;
   const storedEntries = list ? sheet.lists[list] ?? [] : [];
-  const entries = list === 'inventory' ? storedEntries.map(withInventoryDescription) :
-    list === 'abilities' ? storedEntries.map(withAbilityCostRule) : storedEntries;
+  const storedInventoryItem = list === 'inventory' && !library ?
+    storedEntries.find(item => item.id === selectedCatalogItem?.id) : undefined;
+  const catalogItem = storedInventoryItem ? withInventoryUpgradeName(withInventoryDescription(storedInventoryItem)) : selectedCatalogItem;
+  const schoolGroups = new Map<string, Entry[]>();
+  const abilityEntries = list === 'abilities' ? storedEntries.flatMap(entry => {
+    if (!entry.fields.group || !entry.fields.name.startsWith(schoolEntryPrefix)) return [withAbilityCostRule(entry)];
+    const id = `school-summary:${entry.fields.group}`;
+    const group = schoolGroups.get(id);
+    if (group) {
+      group.push(entry);
+      return [];
+    }
+    schoolGroups.set(id, [entry]);
+    return [{ id, fields: entry.fields }];
+  }).map(entry => {
+    const group = schoolGroups.get(entry.id);
+    return group ? schoolSummary(entry.id, group) : entry;
+  }) : [];
+  const entries = list === 'inventory' ? storedEntries.map(withInventoryDescription).map(withInventoryUpgradeName) :
+    list === 'abilities' ? abilityEntries : storedEntries;
+  const openSchoolGroup = catalogItem && !library ? schoolGroups.get(catalogItem.id) : undefined;
   const libraryEntries = list ? catalog[list] ?? [] : [];
   const usedSpace = (sheet.lists.inventory ?? []).reduce((sum, item) => {
     const unit = number(item.fields.space) || 0;
@@ -2987,13 +3175,11 @@ function CharacterSheet({ character, setSheet, close, edit, advance }: {
   }, 0);
   const searchTerm = simplify(query.trim());
   const matches = (item: Entry) => simplify(list === 'abilities' ?
-    [item.fields.name, item.fields.group].filter(Boolean).join(' ') : item.fields.name).includes(searchTerm);
+    [item.fields.name, item.fields.group, item.fields.schoolNames].filter(Boolean).join(' ') : item.fields.name).includes(searchTerm);
   const inventoryFilters = ['Equipados', ...new Set(entries.map(item => item.fields.category).filter(Boolean))];
-  const abilityFilters = ['Ativas', 'Passivas', 'Sem classificação'];
   const visibleEntries = entries.filter(item => matches(item) && (!entryFilter ||
     (list === 'inventory' && (entryFilter === 'Equipados' ? item.fields.equipped === 'true' : item.fields.category === entryFilter)) ||
-    (list === 'abilities' && (item.fields.activation === 'Ativa' ? 'Ativas' :
-      item.fields.activation === 'Passiva' ? 'Passivas' : 'Sem classificação') === entryFilter)));
+    (list === 'abilities' && abilityFilterType(item) === entryFilter)));
   const visibleCatalogFilters = list === 'inventory' ? [
     { key: 'category', label: 'Categoria', options: inventoryCategories },
     { key: 'sourceBooks', label: 'Livro', options: [...new Set(libraryEntries.flatMap(item => item.fields.sourceBooks.split('|')))] },
@@ -3005,7 +3191,10 @@ function CharacterSheet({ character, setSheet, close, edit, advance }: {
   ].filter(field => field.options.length) : list ? [...(list === 'spells' || list === 'abilities' ? [
     { key: 'sourceBooks', label: 'Livro', options: [...new Set(libraryEntries.flatMap(item => item.fields.sourceBooks.split('|')))] },
   ] : []), ...fields[list].flatMap(field => {
-    if (list === 'abilities' && field.key === 'costMode') return [];
+    if (list === 'abilities') {
+      if (field.key === 'costMode') return [];
+      if (field.key === 'type') return [{ ...field, options: abilityFilters }];
+    }
     const options = field.options?.filter(option => libraryEntries.some(item => item.fields[field.key] === option));
     return options?.length ? [{ ...field, options }] : [];
   })] : [];
@@ -3013,6 +3202,7 @@ function CharacterSheet({ character, setSheet, close, edit, advance }: {
     if (!value) return true;
     if (key === 'sourceBooks') return item.fields.sourceBooks.split('|').includes(value);
     if (key === 'subcategory') return (item.fields.subcategory || item.fields.proficiency) === value;
+    if (list === 'abilities' && key === 'type') return abilityFilterType(item) === value;
     return item.fields[key] === value;
   }));
 
@@ -3033,6 +3223,10 @@ function CharacterSheet({ character, setSheet, close, edit, advance }: {
     const name = draft.values.name?.trim();
     if (!name) return;
     if (draft.section === 'allies' && !draft.id && !draft.values.category) return;
+    if (draft.section === 'inventory' && !parseEquipmentModifiers(draft.values.equipmentModifiers ?? '')) {
+      Alert.alert('Revise os modificadores', 'Use o nome do atributo ou da perícia e um valor com sinal, como Carisma +1, Reflexos +2.');
+      return;
+    }
     if (draft.section === 'inventory' && ['space', 'quantity'].some(key => {
       const value = draft.values[key]?.trim();
       const parsed = number(value);
@@ -3042,7 +3236,8 @@ function CharacterSheet({ character, setSheet, close, edit, advance }: {
       return;
     }
     const id = draft.id ?? Date.now().toString(36) + Math.random().toString(36).slice(2);
-    const entry: Entry = { id, fields: { ...draft.values, name } };
+    const base: Entry = { id, fields: { ...draft.values, name } };
+    const entry = draft.section === 'inventory' ? applyInventoryUpgrades(base) : base;
     if (draft.section === 'allies') {
       const details = partnerDetails(draft.values.category, draft.values.rank);
       if (details) {
@@ -3059,13 +3254,20 @@ function CharacterSheet({ character, setSheet, close, edit, advance }: {
     else setCatalogItem(undefined);
   }
 
+  function recordDiceRoll(entry: DiceRoll) {
+    setSheet(previous => ({
+      ...previous, diceHistory: [entry, ...(previous.diceHistory ?? [])].slice(0, diceHistoryLimit),
+    }));
+  }
+
   function rollDice(title: string, value: string) {
-    const outcome = roll(value);
+    const outcome = roll(value, page === 'attacks');
     if (!outcome) {
       Alert.alert('Confira a expressão', 'Use uma expressão como 1d20+3 ou 2d6.');
       return;
     }
-    setResult({ title, value: outcome });
+    if (page === 'attacks') recordDiceRoll({ title: value.trim(), value: outcome });
+    else setResult({ title, value: outcome });
   }
 
   function changeResource(id: 'hp' | 'mp', amount: number) {
@@ -3142,7 +3344,7 @@ function CharacterSheet({ character, setSheet, close, edit, advance }: {
       <Action icon="arrow-back" label={page === 'home' ? 'Voltar aos personagens' : 'Voltar à ficha'}
         onPress={page === 'home' ? close : () => navigate('home')} />
       <Text accessibilityRole="header" numberOfLines={2} style={s.title}>{current?.title ?? name}</Text>
-      {list && <Action icon="add" label={list === 'attacks' ? 'Criar ataque' : list === 'allies' ? 'Novo parceiro' : 'Criar registro'}
+      {list && list !== 'attacks' && <Action icon="add" label={list === 'allies' ? 'Novo parceiro' : 'Criar registro'}
         onPress={() => setDraft({ section: list, values: {} })} />}
       {list && catalog[list] && <Action icon="library-outline" label="Abrir catálogo" onPress={() => openLibrary(true)} />}
     </View>
@@ -3163,8 +3365,8 @@ function CharacterSheet({ character, setSheet, close, edit, advance }: {
             </View>
           </View>
           {[
-            attributes.map(attribute => [attribute.toUpperCase(), attributeNames[attribute], signed(profile.attributes[attribute])] as const),
-            [['PV', 'PV totais', combat.hp.max], ['PM', 'PM totais', combat.mp.max], ['DEF', 'Defesa', combat.defense]] as const,
+            attributes.map(attribute => [attribute.toUpperCase(), attributeNames[attribute], signed(effectiveAttribute(profile, attribute))] as const),
+            [['PV', 'PV totais', combat.hp.max], ['PM', 'PM totais', combat.mp.max], ['DEF', 'Defesa', defense]] as const,
           ].map((row, index) => <View key={index} style={s.sheetSummaryLine}>
             {row.map(([label, spokenLabel, value]) => <View key={label} style={s.sheetSummaryStat}
               accessible accessibilityLabel={spokenLabel + ', ' + value}>
@@ -3174,24 +3376,30 @@ function CharacterSheet({ character, setSheet, close, edit, advance }: {
           </View>)}
           <View style={s.sheetSummaryMeta}>
             <Text style={s.caption}>Tamanho · {profile.size}</Text>
-            <Text style={s.caption}>Deslocamento · {combat.speed}</Text>
+            <Text style={s.caption}>Deslocamento · {speed}</Text>
           </View>
         </View>
-        {character.build && <View style={s.card}>
-          <Text style={s.label}>Build · {character.build.name}</Text>
-          {profile.level < 20 && <Chip label="Subir de nível" onPress={advance} />}
-        </View>}
-        <View style={s.grid}>{sections.filter(section => !characterTabs.some(tab => tab.id === section.id)).map(section => (
-          <Pressable key={section.id} accessibilityRole="button" onPress={() => navigate(section.id)} style={s.tile}>
+        <View style={s.grid}>{characterHomeActions.map(section => (
+          <Pressable key={section.id} accessibilityRole="button" disabled={section.id === 'advance' && profile.level >= 20}
+            accessibilityLabel={section.id === 'conditions' && sheet.conditions.length ? 'Condições, ' + sheet.conditions.length + ' em vigor' : section.title}
+            accessibilityState={{ disabled: section.id === 'advance' && profile.level >= 20 }}
+            onPress={() => {
+              if (section.id !== 'advance') navigate(section.id);
+              else if (character.characterClass) advance();
+              else edit();
+            }} style={[s.tile, section.id === 'advance' && profile.level >= 20 && s.disabled]}>
             <Ionicons name={section.icon} size={24} color={colors.accent} /><Text style={s.cardTitle}>{section.title}</Text>
+            {section.id === 'conditions' && !!sheet.conditions.length && <View style={s.conditionBadge}>
+              <Ionicons name="alert-circle" size={22} color={colors.accent} />
+            </View>}
           </Pressable>
         ))}</View>
       </>}
-      {list === 'attacks' && <>
+      {page === 'combat' && <>
         <View style={s.card}>
           <View style={s.combatDefenseHeader}>
             <Text accessibilityRole="header" style={s.label}>Defesa</Text>
-            <Text style={s.sheetSummaryValue}>{combat.defense + (combat.temporary?.defense ?? 0)}</Text>
+            <Text style={s.sheetSummaryValue}>{combatDefense}</Text>
             <View style={s.combatDefenseSettings}>
               <Action icon="options-outline" label="Ver composição da Defesa" onPress={() => setDefenseOpen(true)} />
             </View>
@@ -3203,11 +3411,61 @@ function CharacterSheet({ character, setSheet, close, edit, advance }: {
             <TemporaryCombatField label={label + ' temporários'} value={combat.temporary?.[id]}
               onChange={value => setTemporaryCombat(id, value)} />
           </View>)}
-          {!!combat.speed && <Text style={s.caption}>Deslocamento {combat.speed}</Text>}
+          {!!fallenDefense && <Text style={s.caption}>{fallenDefense}</Text>}
+          {!!conditionEffects.damageReduction && <Text style={s.caption}>Petrificado · RD {conditionEffects.damageReduction}</Text>}
+          {!!conditionEffects.unableToAct && <Text style={s.caption}>{conditionEffects.unableToAct} · Sem ações.</Text>}
+          {!!speed && <Text style={s.caption}>Deslocamento {speed}</Text>}
         </View>
+        {!!equippedWeapons.length && <>
+          <Text accessibilityRole="header" style={s.cardTitle}>Armas equipadas</Text>
+          {canUseInspiration && <View style={s.card}>
+            <Chip label="Inspiração ativa" active={inspired} onPress={() => setInspired(value => !value)} />
+            {inspired && <Field label="Bônus de Inspiração" value={inspirationText} onChange={setInspirationText} />}
+            {inspired && !inspiration && <Text style={s.caption}>Informe o bônus de Inspiração da cena.</Text>}
+          </View>}
+          {equippedWeapons.map(weapon => {
+            const display = withInventoryUpgradeName(weapon);
+            const adjustments = weaponAdjustments[weapon.id] ?? {};
+            const update = (change: WeaponAttackAdjustments) => setWeaponAdjustments(previous => ({
+              ...previous, [weapon.id]: { ...previous[weapon.id], ...change },
+            }));
+            const attack = equippedWeaponAttack(weapon, profile, sheet.skills, weaponProficiencies,
+              sheet.lists.abilities ?? [], sheet.lists.allies ?? [], adjustments, canUseInspiration ? inspiration : 0);
+            return <View key={weapon.id} style={s.card}>
+              <View style={s.entryHeading}>
+                <Text style={[s.cardTitle, s.grow]}>{display.fields.name}</Text>
+                {attack.canUseMagicalFencing && <View style={s.weaponHeadingAction}>
+                  <Chip label="Usar Atuação · Esgrima Mágica" active={adjustments.magicalFencing}
+                    onPress={() => update({ magicalFencing: !adjustments.magicalFencing })} />
+                </View>}
+              </View>
+              <Text style={s.caption}>{[attack.skill, attack.itemBonus && `Arma ${signed(attack.itemBonus)}`,
+                inspiration && canUseInspiration && `Inspiração ${signed(inspiration)}`,
+                attack.partner.attack && `${attack.partner.attackSource} ${signed(attack.partner.attack)} no ataque`,
+                !attack.proficient && '−5 por falta de proficiência', attack.damageTypes].filter(Boolean).join(' · ')}</Text>
+              {attack.skill === 'Atuação' && !attack.test && attack.validAttackAdjustment &&
+                <Text style={s.caption}>Atuação exige treinamento.</Text>}
+              {attack.blockedBy ? <Text style={s.caption}>Ataque indisponível · {attack.blockedBy}.</Text> :
+                !!attack.conditionPenalty && <Text style={s.caption}>Condições · {signed(-attack.conditionPenalty)} no ataque.</Text>}
+              {conditionEffects.has('Cego') && <Text style={s.caption}>Cego · O alvo tem camuflagem total.</Text>}
+              {!!attack.partner.damage.length && <View style={s.wrap}>{attack.partner.damage.map(option =>
+                <Chip key={option.id} label={option.label} active={adjustments.partnerId === option.id}
+                  onPress={() => update({ partnerId: adjustments.partnerId === option.id ? undefined : option.id })} />)}</View>}
+              {!attack.damage && attack.validDamageAdjustment && <Text style={s.caption}>Sem dano rolável cadastrado.</Text>}
+              <AttackRollPanel key={`${attack.test}:${attack.manualAttackBonus}:${attack.damage}:${attack.critical}:${attack.margin}`} {...attack}
+                onRoll={entry => recordDiceRoll({ ...entry, title: `${display.fields.name} · ${entry.title}` })} />
+              <View style={s.inline}>
+                <View style={s.grow}><Field label="Outro bônus de ataque" value={adjustments.attack} onChange={attack => update({ attack })} /></View>
+                <View style={s.grow}><Field label="Outro bônus de dano" value={adjustments.damage} onChange={damage => update({ damage })} /></View>
+              </View>
+              {!attack.validAttackAdjustment && <Text style={s.caption}>Informe um inteiro no bônus de ataque.</Text>}
+              {!attack.validDamageAdjustment && <Text style={s.caption}>Informe um número ou dado no bônus de dano, como +2 ou +1d6.</Text>}
+            </View>;
+          })}
+        </>}
         <View style={s.card}>
           <Text accessibilityRole="header" style={s.cardTitle}>Usar habilidade</Text>
-          {usableAbilities.length === 0 ? <Text style={s.caption}>Adicione uma habilidade ativa na aba Habilidades.</Text> : <>
+          {usableAbilities.length === 0 ? <Text style={s.caption}>Nenhuma habilidade com custo de PM ou PV na ficha.</Text> : <>
             <Pressable accessibilityRole="button" style={[s.row, s.abilityChoice]} onPress={() => {
               setAbilityQuery(''); setAbilityPickerOpen(true);
             }}>
@@ -3217,7 +3475,8 @@ function CharacterSheet({ character, setSheet, close, edit, advance }: {
             {selectedAbility && <>
               <Text style={s.caption}>{selectedAbility.fields.costMode === 'Conforme o efeito' ? 'Custo conforme o efeito escolhido' :
                 selectedCost ? `Custo · ${selectedCost.mp} PM · ${selectedCost.hp} PV` : 'Revise o custo na aba Habilidades.'}</Text>
-              <Pressable accessibilityRole="button" style={s.primary} onPress={() => setAbilityInUse(selectedAbility)}>
+              <Pressable accessibilityRole="button" disabled={!!conditionEffects.unableToAct}
+                style={[s.primary, !!conditionEffects.unableToAct && s.disabled]} onPress={() => setAbilityInUse(selectedAbility)}>
                 <Text style={s.primaryText}>Usar</Text>
               </Pressable>
             </>}
@@ -3233,7 +3492,8 @@ function CharacterSheet({ character, setSheet, close, edit, advance }: {
               <Text style={[s.label, s.grow]}>{selectedSpell?.fields.name ?? 'Escolher magia'}</Text>
               <Ionicons name="chevron-down" size={18} color={colors.accent} />
             </Pressable>
-            {selectedSpell && <Pressable accessibilityRole="button" style={s.primary} onPress={() => setCastingSpell(selectedSpell)}>
+            {selectedSpell && <Pressable accessibilityRole="button" disabled={!!conditionEffects.unableToAct}
+              style={[s.primary, !!conditionEffects.unableToAct && s.disabled]} onPress={() => setCastingSpell(selectedSpell)}>
               <Text style={s.primaryText}>Usar magia</Text>
             </Pressable>}
           </>}
@@ -3274,7 +3534,7 @@ function CharacterSheet({ character, setSheet, close, edit, advance }: {
               <View style={s.skillRow}>
                 <View style={s.skillHeading}>
                   <Pressable style={s.skillHeader} accessibilityRole="button" accessibilityState={{ expanded }}
-                    accessibilityLabel={`${title}, ${parts.available ? signed(parts.total) : 'exige treino'}`}
+                    accessibilityLabel={`${title}, ${parts.available ? signed(parts.total) : parts.conditionBlocked ? 'falha automática' : 'exige treino'}`}
                     accessibilityHint={expanded ? 'Recolhe o cálculo' : 'Expande o cálculo para editar os valores'}
                     onPress={() => setExpandedSkill(expanded ? undefined : key)}>
                     <Text style={s.skillTotal}>{parts.available ? signed(parts.total) : '—'}</Text>
@@ -3286,21 +3546,31 @@ function CharacterSheet({ character, setSheet, close, edit, advance }: {
                     <Ionicons name="help-circle-outline" size={18} color={colors.muted} />
                   </Pressable>
                 </View>
-                <Action icon="dice-outline" label={parts.available ? `Rolar ${title}` : `${title} exige treino`} disabled={!parts.available}
+                <Action icon="dice-outline" label={parts.available ? `Rolar ${title}` : parts.conditionBlocked ? `${title} falha automaticamente` : `${title} exige treino`} disabled={!parts.available}
                   onPress={() => rollDice(title, `1d20${signed(parts.total)}`)} />
               </View>
-              {!!skillRestrictions(key) && <Text style={s.caption}>{skillRestrictions(key)}</Text>}
+              {!!skillRestrictions(key) && <Text style={[s.caption, s.skillRestrictions]}>{skillRestrictions(key)}</Text>}
               {expanded && <View style={s.skillDetails}>
                 <View style={s.wrap}>{components.map(({ part, label }) =>
                   <Pressable key={part} accessibilityRole="button" accessibilityLabel={`Editar ${label}: ${signed(parts[part])}`}
-                    style={s.skillPart} onPress={() => setSkillEdit({ skill: key, part, label, text: String(parts[part]), attribute: parts.attribute })}>
+                    style={s.skillPart} onPress={() => setSkillEdit({
+                      skill: key, part, label: part === 'attributeValue' ? `${label} (valor base)` : label,
+                      text: String(part === 'attributeValue' ? parts.baseAttributeValue : parts[part]), attribute: parts.attribute,
+                    })}>
                     <Text style={s.label}>{label}</Text><Text style={s.skillTotal}>{signed(parts[part])}</Text>
-                  </Pressable>)}</View>
-                {!!(parts.armor || parts.size) && <Text style={s.caption}>{[
+                  </Pressable>)}
+                  {!!parts.condition && <View style={s.skillPart}>
+                    <Text style={s.label}>Condições</Text><Text style={s.skillTotal}>{signed(-parts.condition)}</Text>
+                  </View>}
+                </View>
+                {!!(parts.armor || parts.size || parts.equipment) && <Text style={s.caption}>{[
                   parts.armor ? `Armadura e escudo ${signed(-parts.armor)}` : '',
                   parts.size ? `Tamanho ${signed(parts.size)}` : '',
+                  parts.equipment ? `Equipamento ${signed(parts.equipment)}` : '',
                 ].filter(Boolean).join(' · ')}</Text>}
-                {!parts.available && <Text style={s.caption}>Exige treino para rolar.</Text>}
+                {!parts.available && <Text style={s.caption}>{parts.conditionBlocked ? 'Indefeso · Falha automática em Reflexos.' : 'Exige treino para rolar.'}</Text>}
+                {key === 'Percepção' && (conditionEffects.has('Cego') || conditionEffects.has('Surdo')) &&
+                  <Text style={s.caption}>{[conditionEffects.has('Cego') && 'Sem testes para observar', conditionEffects.has('Surdo') && 'Sem testes para ouvir'].filter(Boolean).join(' · ')}</Text>}
                 <Chip label="Treinada" active={value?.trained} onPress={() => updateSkill(key, current => ({ ...current, trained: !current.trained }))} />
                 {swimming !== undefined && <Chip label={`Rolar natação (${signed(swimming)})`}
                   onPress={() => rollDice('Atletismo · Natação', `1d20${signed(swimming)}`)} />}
@@ -3312,12 +3582,28 @@ function CharacterSheet({ character, setSheet, close, edit, advance }: {
       </>}
       {page === 'conditions' && <>
         <Text style={s.label}>{sheet.conditions.length} {sheet.conditions.length === 1 ? 'condição ativa' : 'condições ativas'}</Text>
-        <View style={s.wrap}>{conditions.map(key => {
+        {conditions.map(key => {
           const active = sheet.conditions.includes(key);
-          return <Chip key={key} label={key} active={active} onPress={() => setSheet(previous => ({
-            ...previous, conditions: active ? previous.conditions.filter(item => item !== key) : [...previous.conditions, key],
-          }))} />;
-        })}</View>
+          const expanded = expandedCondition === key;
+          return <View key={key} style={s.skillCard}>
+            <View style={s.skillRow}>
+              <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: active }}
+                style={[s.skillHeader, s.grow]} onPress={() => setSheet(previous => ({
+                  ...previous, conditions: previous.conditions.includes(key) ?
+                    previous.conditions.filter(item => item !== key) : [...previous.conditions, key],
+                }))}>
+                <Ionicons name={active ? 'checkbox-outline' : 'square-outline'} size={22} color={colors.accent} />
+                <Text style={s.cardTitle}>{key}</Text>
+              </Pressable>
+              <Pressable accessibilityRole="button" accessibilityLabel={`Informações sobre ${key}`}
+                accessibilityState={{ expanded }} style={s.skillHelp}
+                onPress={() => setExpandedCondition(previous => previous === key ? undefined : key)}>
+                <Ionicons name={expanded ? 'information-circle' : 'information-circle-outline'} size={22} color={colors.accent} />
+              </Pressable>
+            </View>
+            {expanded && <View style={s.skillDetails}><Text selectable style={s.helpSummary}>{conditionDetails[key]}</Text></View>}
+          </View>;
+        })}
       </>}
       {page === 'info' && infoFields.map(({ key, label }) => <Field key={key} label={label} value={sheet.info[key]} multiline
         onChange={value => setSheet(previous => ({ ...previous, info: { ...previous.info, [key]: value } }))} />)}
@@ -3327,7 +3613,18 @@ function CharacterSheet({ character, setSheet, close, edit, advance }: {
         <View style={s.inline}><TextInput accessibilityLabel="Expressão de dados" style={[s.input, s.grow]} placeholder="Ex. 1d20+3"
           placeholderTextColor={colors.muted} value={expression} onChangeText={setExpression} onSubmitEditing={() => rollDice('Rolagem', expression)} />
           <Action icon="dice-outline" label="Rolar dados" onPress={() => rollDice('Rolagem', expression)} /></View>
-        {result && <View style={s.card} accessibilityLiveRegion="polite"><Text style={s.label}>{result.title}</Text><Text style={s.result}>{result.value}</Text></View>}
+        <View style={s.card}>
+          <View style={s.row}>
+            <Text accessibilityRole="header" style={[s.cardTitle, s.grow]}>Histórico de rolagens</Text>
+            <Chip label="Limpar histórico" disabled={!diceHistory.length}
+              onPress={() => setSheet(previous => ({ ...previous, diceHistory: [] }))} />
+          </View>
+          {!diceHistory.length && <Text style={s.caption}>Nenhuma rolagem no histórico.</Text>}
+          {diceHistory.map((entry, index) => <View key={index} style={s.card} accessibilityLiveRegion={index === 0 ? 'polite' : undefined}>
+            <Text style={s.label}>{entry.title}</Text>
+            <Text style={s.result}>{entry.value}</Text>
+          </View>)}
+        </View>
       </>}
       {list === 'inventory' && <View style={s.card}>
         <Text style={s.cardTitle}>Tibares</Text>
@@ -3340,38 +3637,44 @@ function CharacterSheet({ character, setSheet, close, edit, advance }: {
           .map(item => item.fields.name).join(' · ')) || 'Nenhuma armadura ou escudo equipado'}</Text>
       </View>}
       {list && <>
-        {search}
+        {list !== 'attacks' && search}
         {(list === 'inventory' || list === 'abilities') && entries.length > 0 && <View style={s.wrap}>
           <Chip label="Todos" active={!entryFilter} onPress={() => setEntryFilter('')} />
           {(list === 'inventory' ? inventoryFilters : abilityFilters).map(filter =>
             <Chip key={filter} label={filter} active={entryFilter === filter} onPress={() => setEntryFilter(filter)} />)}
         </View>}
         {visibleEntries.map(entry => <View style={list === 'attacks' ? s.card : s.row} key={entry.id}>
-          <Pressable style={s.grow} accessibilityRole="button" onPress={() => list === 'spells' || list === 'abilities' ? setCatalogItem(entry) :
+          <Pressable style={s.grow} accessibilityRole="button" onPress={() => list === 'spells' || list === 'abilities' || list === 'inventory' ? setCatalogItem(entry) :
             setDraft({ section: list, id: entry.id, values: entry.fields })}>
-            <Text style={s.cardTitle}>{entry.fields.name}</Text>
-            {list === 'abilities' && !!entry.fields.acquiredLevel && <Text style={s.caption}>{acquisitionLabel(entry.fields)}</Text>}
-            <Text style={s.caption} numberOfLines={3}>{[entry.fields.category, entry.fields.rank, entry.fields.activation, entry.fields.school, entry.fields.circle,
+            <View style={s.entryHeading}>
+              <Text style={[s.cardTitle, s.grow]}>{entry.fields.name}</Text>
+              {list === 'abilities' && !!entry.fields.acquiredLevel && <Text style={[s.cardTitle, s.gold]}
+                accessibilityLabel={`Nível de personagem ${entry.fields.acquiredLevel}`}>{entry.fields.acquiredLevel}</Text>}
+            </View>
+            <Text style={s.caption} numberOfLines={3}>{[entry.fields.category, entry.fields.rank, entry.fields.school, entry.fields.circle,
+              list === 'inventory' && weaponGripLabel(entry), list === 'inventory' && entry.fields.space && `${entry.fields.space} espaços`,
               entry.fields.mana && `${entry.fields.mana} PM`, entry.fields.health && `${entry.fields.health} PV`, entry.fields.bonus && `Ataque ${entry.fields.bonus}`, entry.fields.damage, entry.fields.critical,
-              entry.fields.equipped === 'true' && 'Equipado', entry.fields.effect || entry.fields.description].filter(Boolean).join(' · ')}</Text>
+              entry.fields.equipped === 'true' && 'Equipado', entry.fields.schoolNames || entry.fields.effect || entry.fields.description].filter(Boolean).join(' · ')}</Text>
           </Pressable>
           {list === 'attacks' && (() => {
             const test = attackTest(entry.fields.bonus);
             const damage = entry.fields.damage || '';
             const { margin, multiplier } = criticalProfile(entry.fields.critical);
             return <AttackRollPanel key={`${test}:${damage}:${margin}:${multiplier}`} test={test} damage={damage}
-              critical={criticalDamage(damage, multiplier)} margin={margin} multiplier={multiplier} />;
+              critical={criticalDamage(damage, multiplier)} margin={margin} multiplier={multiplier}
+              onRoll={entryRoll => recordDiceRoll({ ...entryRoll, title: `${entry.fields.name} · ${entryRoll.title}` })} />;
           })()}
           {list === 'inventory' && <Action icon={entry.fields.equipped === 'true' ? 'checkmark-circle' : 'ellipse-outline'}
             label={entry.fields.equipped === 'true' ? 'Desequipar item' : 'Equipar item'} onPress={() => updateEntries(list, items => items.map(item =>
               item.id === entry.id ? { ...item, fields: { ...item.fields, equipped: String(item.fields.equipped !== 'true') } } : item))} />}
         </View>)}
-        {entries.length === 0 ? <Text style={s.empty}>Use + para criar o primeiro registro{catalog[list] ? ' ou abra o catálogo' : ''}.</Text> :
-          visibleEntries.length === 0 && <Text style={s.empty}>Nenhum resultado.</Text>}
+        {list !== 'attacks' && (entries.length === 0 ?
+          <Text style={s.empty}>Use + para criar o primeiro registro{catalog[list] ? ' ou abra o catálogo' : ''}.</Text> :
+          visibleEntries.length === 0 && <Text style={s.empty}>Nenhum resultado.</Text>)}
       </>}
     </ScrollView>
     <BottomMenu items={characterTabs} selected={characterTabs.some(tab => tab.id === page) ? page : 'home'} navigate={navigate} />
-    {abilityInUse && <AbilityUse key={abilityInUse.id} entry={abilityInUse} combat={combat}
+    {abilityInUse && <AbilityUse key={abilityInUse.id} entry={abilityInUse} combat={combat} manaSurcharge={conditionEffects.manaSurcharge}
       confirm={confirmAbilityUse} close={() => setAbilityInUse(undefined)} />}
     {hasSpellcasting && spellPickerOpen && <Overlay title="Escolher magia" close={() => setSpellPickerOpen(false)}>
       <Field label="Pesquisar magia" value={spellQuery} onChange={setSpellQuery} />
@@ -3384,6 +3687,7 @@ function CharacterSheet({ character, setSheet, close, edit, advance }: {
         </Pressable>)}
     </Overlay>}
     {hasSpellcasting && castingSpell && <SpellCast key={castingSpell.id} spell={castingSpell} level={profile.level} mana={availableResource(combat, 'mp')}
+      manaSurcharge={conditionEffects.manaSurcharge} poorCasting={conditionEffects.has('Surdo')}
       characterClass={castingSpell.fields.castingClass || character.characterClass}
       classLevel={character.classLevels?.filter(name => name === (castingSpell.fields.castingClass || character.characterClass)).length || undefined}
       partners={sheet.lists.allies ?? []} equipment={(sheet.lists.inventory ?? []).filter(entry => entry.fields.equipped === 'true').map(withInventoryDescription)}
@@ -3406,10 +3710,11 @@ function CharacterSheet({ character, setSheet, close, edit, advance }: {
         <Text style={s.empty}>Nenhuma habilidade encontrada.</Text>}
     </Overlay>}
     {(draft || catalogItem || (library && list)) && <Overlay
-      title={draft ? (draft.section === 'allies' ? (draft.id ? 'Editar parceiro' : 'Novo parceiro') :
+      title={inventoryUpgradeMode ? upgradeLabels[inventoryUpgradeMode] : draft ? (draft.section === 'allies' ? (draft.id ? 'Editar parceiro' : 'Novo parceiro') :
         (draft.id ? 'Editar registro' : 'Novo registro')) : catalogItem?.fields.name ?? `Catálogo de ${current?.title.toLowerCase()}`}
-      close={() => draft ? setDraft(undefined) : catalogItem ? setCatalogItem(undefined) : openLibrary(false)}
-      contentKey={draft ? 'registro' : catalogItem?.id ?? 'catalogo'}>
+      close={() => inventoryUpgradeMode ? setInventoryUpgradeMode(undefined) :
+        draft ? setDraft(undefined) : catalogItem ? setCatalogItem(undefined) : openLibrary(false)}
+      contentKey={inventoryUpgradeMode ?? (draft ? 'registro' : catalogItem?.id ?? 'catalogo')}>
       {library && list && !draft && !catalogItem && <>
       {search}
       {visibleCatalogFilters.map(({ key, label, options }) =>
@@ -3434,7 +3739,7 @@ function CharacterSheet({ character, setSheet, close, edit, advance }: {
             <Text style={s.cardTitle}>{item.fields.name}</Text>
             <Text style={s.caption}>{[
               item.fields.category, item.fields.subcategory || item.fields.proficiency,
-              item.fields.price && `T$ ${item.fields.price}`, item.fields.space && `${item.fields.space} espaços`,
+              item.fields.price && `T$ ${item.fields.price}`, weaponGripLabel(item), item.fields.space && `${item.fields.space} espaços`,
               item.fields.circle, item.fields.school, item.fields.mana && `${item.fields.mana} PM`,
               item.fields.damage, item.fields.defense && `Defesa ${item.fields.defense}`, item.fields.group,
               item.fields.penalty && `Penalidade de armadura ${item.fields.penalty}`,
@@ -3449,29 +3754,67 @@ function CharacterSheet({ character, setSheet, close, edit, advance }: {
       </>}
       {catalogItem && !draft && list === 'abilities' && <>
         <AbilityDetails entry={catalogItem} />
-        <Pressable accessibilityRole="button" style={s.primary} onPress={() => setDraft({
+        {openSchoolGroup ? <View style={s.wrap}>{openSchoolGroup.map(school => <Chip key={school.id}
+          label={`Editar ${school.fields.name.slice(schoolEntryPrefix.length)}`}
+          onPress={() => setDraft({ section: 'abilities', id: school.id, values: { ...school.fields } })} />)}</View> :
+          <Pressable accessibilityRole="button" style={[s.primary, !library && s.editButton]} onPress={() => setDraft({
           section: 'abilities', id: library ? undefined : catalogItem.id, values: { ...catalogItem.fields },
-        })}><Text style={s.primaryText}>{library ? 'Adicionar à ficha' : 'Editar habilidade'}</Text></Pressable>
+        })}><Text style={[s.primaryText, !library && s.editButtonText]}>{library ? 'Adicionar à ficha' : 'Editar habilidade'}</Text></Pressable>}
       </>}
       {catalogItem && !draft && list === 'spells' && <>
         <SpellDetails values={catalogItem.fields} />
-        <Pressable accessibilityRole="button" style={s.primary} onPress={() => setDraft({
+        <Pressable accessibilityRole="button" style={[s.primary, !library && s.editButton]} onPress={() => setDraft({
           section: 'spells', id: library ? undefined : catalogItem.id, values: { ...catalogItem.fields },
-        })}><Text style={s.primaryText}>{library ? 'Adicionar à ficha' : 'Editar magia'}</Text></Pressable>
+        })}><Text style={[s.primaryText, !library && s.editButtonText]}>{library ? 'Adicionar à ficha' : 'Editar magia'}</Text></Pressable>
+        {!library && <Chip label="Excluir magia" onPress={() => Alert.alert('Excluir magia?', catalogItem.fields.name, [
+          { text: 'Cancelar', style: 'cancel' },
+          { text: 'Excluir', style: 'destructive', onPress: () => {
+            updateEntries('spells', items => items.filter(item => item.id !== catalogItem.id));
+            setSelectedSpellId(previous => previous === catalogItem.id ? undefined : previous);
+            setCatalogItem(undefined);
+          } },
+        ])} />}
         {library && <Chip label="Voltar ao catálogo" onPress={() => setCatalogItem(undefined)} />}
       </>}
-      {catalogItem && !draft && list === 'inventory' && <View style={s.card}>
+      {catalogItem && list === 'inventory' && inventoryUpgradeMode && <InventoryUpgradePicker
+        key={inventoryUpgradeMode} item={catalogItem} mode={inventoryUpgradeMode} wallet={sheet.inventory} apply={(change, cost) => {
+          setSheet(previous => {
+            const items = previous.lists.inventory ?? [];
+            const existing = items.find(item => item.id === catalogItem.id);
+            const updated = existing && change(withInventoryDescription(existing));
+            const wallet = payInventoryUpgrade(previous.inventory, cost);
+            if (!updated || !wallet) return previous;
+            return { ...previous, inventory: wallet, lists: {
+              ...previous.lists, inventory: items.map(item => item.id === updated.id ? updated : item),
+            } };
+          });
+          setInventoryUpgradeMode(undefined);
+        }} />}
+      {catalogItem && !draft && !inventoryUpgradeMode && list === 'inventory' && <View style={s.card}>
         <Text style={s.caption}>{[catalogItem.fields.category, catalogItem.fields.subcategory,
           catalogItem.fields.price && `T$ ${catalogItem.fields.price}`,
-          catalogItem.fields.space && `${catalogItem.fields.space} espaços`,
+          weaponGripLabel(catalogItem), catalogItem.fields.space && `${catalogItem.fields.space} espaços`,
+          catalogItem.fields.bonus && `Bônus de ataque ${catalogItem.fields.bonus}`,
+          catalogItem.fields.damage && `Dano ${catalogItem.fields.damage}`,
+          catalogItem.fields.upgradeDamageExtra,
+          catalogItem.fields.damageType,
+          catalogItem.fields.critical && `Crítico ${catalogItem.fields.critical}`,
+          catalogItem.fields.range && `Alcance ${catalogItem.fields.range}`,
+          catalogItem.fields.defense && `Defesa ${catalogItem.fields.defense}`,
           catalogItem.fields.penalty && `Penalidade de armadura ${catalogItem.fields.penalty}`].filter(Boolean).join(' · ')}</Text>
         <Text accessibilityRole="header" style={s.cardTitle}>Como usar e efeitos</Text>
         <Text selectable style={s.helpSummary}>{catalogItem.fields.description}</Text>
         <Text style={s.caption}>{catalogItem.fields.descriptionSource}</Text>
-        <Pressable accessibilityRole="button" style={s.primary} onPress={() => setDraft({
+        {!library && <View style={s.wrap}>{(['superior', 'magic'] as const).map(mode =>
+          <InventoryUpgradeButton key={mode} tone={mode} label={upgradeLabels[mode]} disabled={!inventoryUpgradeChoices(catalogItem, mode).length &&
+            !appliedInventoryUpgrades(catalogItem).some(upgrade => upgrade.mode === mode)}
+            onPress={() => setInventoryUpgradeMode(mode)} />)}</View>}
+        <Pressable accessibilityRole="button" style={[s.primary, !library && s.editButton]} onPress={() => setDraft(library ? {
           section: 'inventory', values: { ...catalogItem.fields, catalogId: catalogItem.id },
-        })}><Text style={s.primaryText}>Adicionar ao inventário</Text></Pressable>
-        <Chip label="Voltar ao catálogo" onPress={() => setCatalogItem(undefined)} />
+        } : { section: 'inventory', id: catalogItem.id, values: editableInventoryItem(catalogItem).fields })}>
+          <Text style={[s.primaryText, !library && s.editButtonText]}>{library ? 'Adicionar ao inventário' : 'Editar item'}</Text>
+        </Pressable>
+        {library && <Chip label="Voltar ao catálogo" onPress={() => setCatalogItem(undefined)} />}
       </View>}
       {draft && <>
       {draft.section === 'inventory' && !!(draft.values.descriptionSource || draft.values.source) &&
@@ -3489,6 +3832,9 @@ function CharacterSheet({ character, setSheet, close, edit, advance }: {
           })} />)}</View></View> :
         <Field key={field.key} label={field.label} value={draft.values[field.key]} multiline={field.multiline}
           onChange={value => setDraft({ ...draft, values: { ...draft.values, [field.key]: value } })} />)}
+      {draft.section === 'inventory' && <Field label="Modificadores personalizados (ex. Carisma +1, Reflexos +2)"
+        value={draft.values.equipmentModifiers}
+        onChange={value => setDraft({ ...draft, values: { ...draft.values, equipmentModifiers: value } })} />}
       <Pressable accessibilityRole="button" accessibilityState={{ disabled: !canSaveDraft }} disabled={!canSaveDraft}
         style={[s.primary, !canSaveDraft && s.disabled]}
         onPress={saveDraft}><Text style={s.primaryText}>Salvar</Text></Pressable>
@@ -3503,11 +3849,13 @@ function CharacterSheet({ character, setSheet, close, edit, advance }: {
     </Overlay>}
     {defenseOpen && <Overlay title="Composição da Defesa" close={() => setDefenseOpen(false)}>
       <View style={s.card}>
-        <Text style={s.cardTitle}>Defesa total · {combat.defense + (combat.temporary?.defense ?? 0)}</Text>
+        <Text style={s.cardTitle}>Defesa total · {combatDefense}</Text>
+        {!!fallenDefense && <Text style={s.caption}>{fallenDefense}</Text>}
         <View style={s.combatDefenseParts}>
           {[
             ...defaults.defenseParts,
             ...(combat.defense !== defaults.defense ? [{ label: 'Ajuste manual', value: combat.defense - defaults.defense }] : []),
+            ...(conditionEffects.defensePart ? [{ label: conditionEffects.defensePart, value: conditionEffects.defense }] : []),
             ...(combat.temporary?.defense ? [{ label: 'Temporária', value: combat.temporary.defense }] : []),
           ].map(({ label, value }, index) => <View key={label} style={s.combatDefensePart}>
             <Text style={s.caption}>{label}</Text>
@@ -4761,7 +5109,8 @@ function Rubi20() {
         if (saved !== null) {
           const stored = JSON.parse(saved);
           if (!Array.isArray(stored)) throw new Error('Formato de personagens inválido');
-          setCharacters(stored);
+          setCharacters(stored.map(({ build, ...character }: Character & { build?: Build }) =>
+            build && !character.buildGuide ? { ...character, buildGuide: buildGuide(build) } : character));
           return;
         }
         const previous = await AsyncStorage.getItem(legacySheetKey);
@@ -4813,7 +5162,13 @@ function Rubi20() {
       const abilities = sheet.lists.abilities ?? [];
       return { ...sheet, skillProfile, lists: { ...sheet.lists, abilities: [
         ...abilities.filter(entry => !entry.id.startsWith('racial:')),
-        ...powers.map(power => abilities.find(entry => entry.id === power.id) ?? power),
+        ...powers.map(power => {
+          const existing = abilities.find(entry => entry.id === power.id);
+          if (!existing) return power;
+          if (power.fields.resistanceElement && existing.fields.resistanceElement !== power.fields.resistanceElement)
+            return { ...existing, fields: { ...existing.fields, ...power.fields } };
+          return existing;
+        }),
       ] } };
     }
     if (characterEditor !== 'new' && character) {
@@ -4829,7 +5184,7 @@ function Rubi20() {
     } else {
       const id = Date.now().toString(36) + Math.random().toString(36).slice(2);
       setCharacters(previous => [...(previous ?? []), {
-        id, ...identity, build: preset?.build, sheet: updateSheet({
+        id, ...identity, ...(preset ? { buildGuide: buildGuide(preset.build) } : {}), sheet: updateSheet({
           ...initial, skills: training ?? initial.skills,
           ...(gear ? { lists: { inventory: gear.items, spells: gear.spells }, inventory: { TS: String(gear.wealth) },
             spells: gear.spellAttribute ? { attribute: gear.spellAttribute } : initial.spells, combat: { ...gear.combat, manual: {} } } : {}),
@@ -4967,8 +5322,11 @@ const s = StyleSheet.create({
   sheetSummaryValue: { color: colors.accent, fontWeight: '800', fontSize: 15, textAlign: 'center', fontVariant: ['tabular-nums'] },
   sheetSummaryMeta: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 12, paddingHorizontal: 10, paddingVertical: 8 },
   tile: { minWidth: '46%', flexBasis: '46%', flexGrow: 1, minHeight: 84, padding: 13, justifyContent: 'center', gap: 7, borderRadius: 12, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border },
+  conditionBadge: { position: 'absolute', top: 9, right: 10 },
   card: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 14, padding: 12, gap: 10 },
   cardTitle: { color: colors.ink, fontWeight: '700', fontSize: 15 },
+  entryHeading: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+  weaponHeadingAction: { maxWidth: '60%' },
   row: { minHeight: 62, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 10, paddingLeft: 14 },
   characterListLink: { flex: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 10 },
   resourceRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
@@ -4985,6 +5343,7 @@ const s = StyleSheet.create({
   skillHeading: { flex: 1, flexDirection: 'row', alignItems: 'center' },
   skillHeader: { flexShrink: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 12 },
   skillName: { flexShrink: 1 },
+  skillRestrictions: { marginHorizontal: 12, marginTop: 0, marginBottom: 8 },
   skillHelp: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   trainingSkillName: { flex: 1, minHeight: 44, justifyContent: 'center' },
   skillHint: { color: colors.muted, fontSize: 13, marginVertical: 4 },
@@ -5029,11 +5388,17 @@ const s = StyleSheet.create({
   choiceInput: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   inline: { flexDirection: 'row', gap: 10, alignItems: 'flex-start' },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
+  upgradeButton: { minHeight: 44, alignSelf: 'flex-start', justifyContent: 'center', paddingHorizontal: 14,
+    paddingVertical: 9, borderWidth: 1, borderRadius: 10 },
+  upgradeButtonText: { fontSize: 14, fontWeight: '700', textAlign: 'center' },
+  upgradeButtonPressed: { opacity: 0.8 },
   chip: { minHeight: 36, justifyContent: 'center', alignSelf: 'flex-start', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20, borderColor: colors.border, borderWidth: 1, backgroundColor: colors.card },
   selected: { backgroundColor: colors.selected, borderColor: colors.accent },
   gold: { color: colors.accent },
   primary: { backgroundColor: colors.accent, padding: 12, borderRadius: 10, alignItems: 'center' },
   primaryText: { color: colors.bg, fontWeight: '800' },
+  editButton: { backgroundColor: colors.selected, borderWidth: 1, borderColor: '#A88EBF' },
+  editButtonText: { color: colors.ink },
   disabled: { opacity: 0.44 },
   result: { color: colors.accent, fontWeight: '700', fontSize: 18 },
   error: { color: colors.accent, padding: 12 },

@@ -137,7 +137,7 @@ const inheritedPowers = humanoidAncestries.flatMap(race =>
     ...choiceFromEntry({
       id: `inherited:${race}:${name}`,
       fields: {
-        name, description, activation: mana ? 'Ativa' : 'Passiva', mana: mana ? String(mana) : '',
+        name, description, mana: mana ? String(mana) : '',
         category: 'Habilidade de raça', source: race,
       },
     }),
@@ -161,7 +161,7 @@ function mechanicalWonders(selection: RaceSelection): PowerChoice[] {
   });
   return powers.map(({ name, description, mana }) => choiceFromEntry({
     id: `mashin:${name}`,
-    fields: { name, description, category: 'Habilidade de raça', activation: mana ? 'Ativa' : 'Passiva', mana: mana ? String(mana) : '' },
+    fields: { name, description, category: 'Habilidade de raça', mana: mana ? String(mana) : '' },
   }));
 }
 
@@ -182,7 +182,7 @@ export function racialPowerSlots(race: string | undefined, selection: RaceSelect
           id: `werra:${item.id}`, name: `Proficiência · ${item.fields.name}`, description: item.fields.description,
           proficiency: item.fields.name.toLowerCase(),
           ability: { id: `werra:${item.id}`, fields: { name: `Proficiência · ${item.fields.name}`,
-            category: 'Habilidade de raça', description: `Proficiência com ${item.fields.name} por Herança de Werra.`, activation: 'Passiva' } },
+            category: 'Habilidade de raça', description: `Proficiência com ${item.fields.name} por Herança de Werra.` } },
         }));
         return [slot('werra-1', 'Primeira arma exótica', weapons), slot('werra-2', 'Segunda arma exótica', weapons)];
       }
@@ -193,7 +193,7 @@ export function racialPowerSlots(race: string | undefined, selection: RaceSelect
         id: `heritage:${heritage}:${name}`, name, description: skillHelp[name as Skill],
         skillBonus: heritage === 'Deathok' ? name as Skill : undefined,
         ability: { id: `heritage:${heritage}:${name}`, fields: {
-          name: `Herança de ${heritage} · ${name}`, category: 'Habilidade de raça', activation: heritage === 'Deathok' ? 'Passiva' : 'Ativa',
+          name: `Herança de ${heritage} · ${name}`, category: 'Habilidade de raça',
           mana: heritage === 'Deathok' ? '' : '1',
           description: heritage === 'Deathok' ? `+2 em ${name} pela Herança de Deathok.` :
             heritage === 'Pelágia' ? `Gaste 1 PM para escolher 10 em ${name}, exceto em ataques.` :

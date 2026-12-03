@@ -111,7 +111,7 @@ type ClassChoice = { label: string; options: ProgressionChoice[] };
 const classLevelChoices = (name: string, level: number, summary: string): ClassChoice[] => {
   if (level === 1 && name === 'Arcanista') return [{ label: 'Caminho do Arcanista', options: paths.map(([path, description]) =>
     choiceFromEntry({ id: `class-path:${path}`, fields: {
-      name: path, description, category: 'Habilidade de classe', type: 'Classe', group: name, activation: 'Passiva',
+      name: path, description, category: 'Habilidade de classe', type: 'Classe', group: name,
     } })) }];
   if (name === 'Vassalo' && vassalPowerLevels.includes(level)) {
     const source = level === 7 ? [...powerLists.Vassalo, ...powerLists.Guerreiro] :
@@ -243,7 +243,7 @@ export function buildProgression(start: string, classes: Record<number, string>,
           id: 'devoção-energia:' + channel, fields: {
             name: 'Energia ' + channel.toLowerCase(),
             description: 'Canaliza energia ' + channel.toLowerCase() + (context.deity === pantheon ? ' ao cultuar o Panteão.' : '.'),
-            category: 'Habilidade de classe', type: 'Classe', group: name, activation: 'Passiva',
+            category: 'Habilidade de classe', type: 'Classe', group: name,
           },
         })),
       });
@@ -256,7 +256,7 @@ export function buildProgression(start: string, classes: Record<number, string>,
         choices.push({ id: 'level-' + current + '-devoção', label: 'Devoção de ' + name, options: deities.map(deity => ({
           ...choiceFromEntry({ id: 'devoção:' + deity, fields: {
             name: deity, description: [deityDetails[deity]?.description, deityDetails[deity]?.obligations].filter(Boolean).join('\n\n'),
-            category: 'Devoção', activation: 'Passiva',
+            category: 'Devoção',
           } }), devotion: deity,
         })) });
       } else addDevotionBenefits();
@@ -398,7 +398,7 @@ export function buildProgression(start: string, classes: Record<number, string>,
             !chosen.some(choice => choice.id === 'frade-teologia:' + skill)).map(skill => choiceFromEntry({
             id: 'frade-teologia:' + skill, fields: {
               name: 'Teologia Aplicada · ' + skill, description: 'Em um teste dessa perícia que não seja ataque, gaste 1 PM para rolar novamente usando Religião.',
-              category: 'Habilidade de classe', type: 'Classe', group: 'Frade', mana: '1', activation: 'Ativa',
+              category: 'Habilidade de classe', type: 'Classe', group: 'Frade', mana: '1',
             },
           }));
           for (const number of [1, 2]) choices.push({

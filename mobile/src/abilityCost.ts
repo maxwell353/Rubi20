@@ -1,13 +1,17 @@
+const actionOrCost = /(?:gastar (?:uma )?ação (?:livre|padrão|completa|de movimento)|como (?:uma )?reação|você pode (?:fazer um ataque|lançar|rolar|repetir um teste))/i;
+
+export function referenceAbilityHasAction(text: string) {
+  const cost = referenceAbilityCost(text);
+  return !!(cost.mana || cost.health || cost.costMode === 'Conforme o efeito') || actionOrCost.test(text);
+}
+
 export function referenceAbilityCost(text: string) {
   const fixed = /(?:\b(?:pode gastar|você gasta|gaste|ao gastar)\s+(?:(?:uma )?ação (?:padrão|livre|completa|de movimento) e )?|(?:^|[.!?,]\s+)por )(\d+)\s*(PM|PV)\b/i.exec(text);
   const extra = /(?:\+\d+\s*(?:PM|PV)|PM (?:extras?|adicionais)|aumentar o custo|pode gastar mais|por PM gasto|custo em PM igual|em vez de gastar|custa (?:apenas|mais|menos))/i.test(text);
   const costElsewhere = /(?:gasta|gaste|gastar|custa|custam|custo|pagar|pague|sacrifi\w+|perde|perder)\b[^.]{0,52}\b(?:PM|PV)\b/i.test(text);
-  const active = !!fixed || costElsewhere ||
-    /(?:gastar (?:uma )?ação (?:livre|padrão|completa|de movimento)|como (?:uma )?reação|você pode (?:fazer um ataque|lançar|rolar|repetir um teste))/i.test(text);
   const verifiedFixed = !!fixed && !extra && !costElsewhereAfter(text, fixed) &&
     !/\b(?:se quiser|opcionalmente|além do custo|sem gastar|ou gastar)\b/i.test(text);
   return {
-    activation: active ? 'Ativa' : 'Passiva',
     costMode: verifiedFixed || (!fixed && !extra && !costElsewhere) ? 'Fixo' : 'Conforme o efeito',
     mana: verifiedFixed && fixed[2].toUpperCase() === 'PM' ? fixed[1] : '',
     health: verifiedFixed && fixed[2].toUpperCase() === 'PV' ? fixed[1] : '',

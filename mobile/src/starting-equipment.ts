@@ -85,9 +85,13 @@ export function equippedStartingItems(items: Entry[], equipped: Partial<Record<s
   }));
 }
 
-export function equipmentSkillPenalties(inventory: Entry[], proficiencies?: ReadonlySet<string>) {
+export function equipmentSkillPenalties(inventory: Entry[], proficiencies?: ReadonlySet<string>, wearer?: string) {
   const equipped = inventory.filter(({ fields }) => fields.equipped === 'true');
-  const penalty = ({ fields }: Entry) => Math.abs(Number(fields.penalty?.replace('−', '-'))) || 0;
+  const penalty = ({ fields }: Entry) => {
+    const value = Math.abs(Number(fields.penalty?.replace('−', '-'))) || 0;
+    return fields.upgradeTailoredTo && wearer && fields.upgradeTailoredTo.toLocaleLowerCase('pt-BR') !== wearer.toLocaleLowerCase('pt-BR') ?
+      Number(fields.upgradeOtherPenalty) || 0 : value;
+  };
   const maxPenalty = (category: string, items: Entry[]) =>
     Math.max(0, ...items.filter(item => item.fields.category === category).map(penalty));
   const unproficient = proficiencies ? equipped.filter(item =>
@@ -96,5 +100,16 @@ export function equipmentSkillPenalties(inventory: Entry[], proficiencies?: Read
   return {
     armor: maxPenalty('Armadura', equipped), shield: maxPenalty('Escudo', equipped),
     unproficientArmor: maxPenalty('Armadura', unproficient) + maxPenalty('Escudo', unproficient),
+    equipmentArmorPenalties: Object.fromEntries(['Acrobacia', 'Furtividade'].map(skill => {
+      const applicable = equipped.filter(({ fields }) => !fields.upgradeIgnoreArmorSkill?.split('|').includes(skill));
+      return [skill, maxPenalty('Armadura', applicable) + maxPenalty('Escudo', applicable)];
+    })),
   };
+}
+
+export function equippedUpgradeDefense(inventory: Entry[]) {
+  return inventory.reduce<{ label: string; value: number } | undefined>((best, item) => {
+    const value = Number(item.fields.upgradeDefense) || 0;
+    return item.fields.equipped === 'true' && value > (best?.value ?? 0) ? { label: item.fields.name, value } : best;
+  }, undefined);
 }
