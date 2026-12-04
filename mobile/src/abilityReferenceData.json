@@ -368,7 +368,7 @@
       "page": 125,
       "group": "Combate",
       "name": "Esquiva",
-      "requirements": "Des 1. Poderes gerais permitem diferenciar ainda mais seu personagem, trazendo novas opções e estratégias. No entanto, seu uso deixa o jogo mais pesado — construir o personagem e subir de nível será mais trabalhoso. Se você está experimentando suas primeiras aventuras, pode ser melhor evitar poderes gerais. Suas escolhas de raça, classe e origem já oferecem um enorme número de combinações. No entanto, se você é um veterano de várias campanhas, talvez queira mais capacidade de personalização. Nesse caso, fique à vontade para ler esta seção e escolher os poderes que preferir — seja para melhor representar o conceito de seu herói, seja para conseguir combinações mais efetivas.",
+      "requirements": "Des 1.",
       "description": "Você recebe +2 na Defesa e Reflexos."
     },
     {
@@ -7610,7 +7610,7 @@
       "group": "Distinção",
       "origin": "Algoz da Tormenta",
       "name": "Ataque Corrupto",
-      "requirements": "treinado em Luta ou Pontaria, Lar Infernal. Primeiro, é importante dizer: não, o algoz da Tormenta não é um herói, apesar de estar neste livro. Ele é um vilão, uma das criaturas mais malignas a andar sobre Arton, um traidor de tudo que pertence à Criação. Esta distinção não funcionará como um herói trágico e arrependido, ou como um anti-herói. Entretanto, esta distinção possui uma utilidade adicional: por mais que não sirva para qualquer mesa, pode ser usada como inspiração para o mestre criar seu próprio algoz da Tormenta. Uma possibilidade é criar uma ameaça (ou escolher alguma presente em Tormenta20 ou em Ameaças de Arton) e dar a ela habilidades similares aos poderes da distinção. O importante é que todos compreendam que esta não é uma distinção como as demais. A presença de um algoz da Tormenta muda uma campanha, e aqueles que se associam com um destes vilões são considerados traidores de Arton. Além disso, no momento em que seus senhores derem o comando, o algoz vai, sem remorso algum, trair também seus “companheiros”.",
+      "requirements": "treinado em Luta ou Pontaria, Lar Infernal.",
       "description": "Os golpes do algoz carregam a Tormenta consigo. Seus ataques recebem o benefício de matéria vermelha (Tormenta20, p. 167), cumulativo com melhorias de material especial (incluindo a própria matéria vermelha), mas seus efeitos nocivos não o afetam. Para cada dois outros poderes da distinção que você possui, o dano extra causado por este poder aumenta em +1d6."
     },
     {
@@ -7736,8 +7736,8 @@
       "group": "Distinção",
       "origin": "Armadilheiro Mestre",
       "name": "Tripla Ameaça",
-      "requirements": "Aumentar Complexidade. As armadilhas a seguir fazem parte do arsenal de um armadilheiro mestre. • Atordoante. A criatura sofre 4d8 pontos de dano de impacto e fica atordoada por 1 rodada (Fortitude CD Int evita a condição). Uma criatura só pode ser atordoada por esta armadilha uma vez por cena. • Barril de Óleo. Criaturas na área ficam vulneráveis a fogo até se limparem (o que exige uma ação completa). • Buraco Portátil. Um fosso se abre na área. Queda de 6m causa 4d6 pontos de dano de impacto (Atletismo CD 20 para escalar de volta, Reflexos CD Int evita e move para fora da área). • Constrangedora. A criatura sofre um efeito constrangedor, como ser coberta de piche e penas. A vítima fica pasma por 1 rodada e frustrada (Vontade CD Int evita a condição pasmo). Uma criatura só pode ficar pasma por esta armadilha uma vez por cena. • Fumaça. Uma nuvem de fumaça espessa obscurece toda a visão na área e dura até o fim da cena. Criaturas a até 1,5m têm camuflagem leve e criaturas a partir de 3m têm camuflagem total. • Luz. Criaturas na área ficam cegas por 1d4 rodadas e depois ofuscadas (Reflexos CD Int evita a condição cego). • Mola. A criatura é empurrada 9m na direção oposta ao centro da armadilha e fica caída (Reflexos CD Int evita o empurrão). Se colidir com algum obstáculo no caminho do empurrão, a vítima sofre 2d6 pontos de dano de impacto. • Mina. Criaturas na área sofrem 4d6 pontos de dano de impacto e são empurradas 3m na direção oposta ao centro da armadilha (Reflexos CD Int reduz à metade e evita o empurrão). • Substância Enervante. Criaturas na área são cobertas por substâncias enervantes que impedem que elas façam quaisquer ações que exijam calma ou concentração (como lançar magias) até se limparem (uma ação padrão).",
-      "description": "Mas e se pudesse ser mais…? Você pode gastar 10 PM para preparar até 3 armadilhas ao mesmo tempo. Cada uma aparece em um ponto diferente em alcance curto."
+      "requirements": "Aumentar Complexidade.",
+      "description": "Mas e se pudesse ser mais…? Você pode gastar 10 PM para preparar até 3 armadilhas ao mesmo tempo. Cada uma aparece em um ponto diferente em alcance curto.\n\nAs armadilhas a seguir fazem parte do arsenal de um armadilheiro mestre.\n\n• Atordoante. A criatura sofre 4d8 pontos de dano de impacto e fica atordoada por 1 rodada (Fortitude CD Int evita a condição). Uma criatura só pode ser atordoada por esta armadilha uma vez por cena.\n\n• Barril de Óleo. Criaturas na área ficam vulneráveis a fogo até se limparem (o que exige uma ação completa).\n\n• Buraco Portátil. Um fosso se abre na área. Queda de 6m causa 4d6 pontos de dano de impacto (Atletismo CD 20 para escalar de volta, Reflexos CD Int evita e move para fora da área).\n\n• Constrangedora. A criatura sofre um efeito constrangedor, como ser coberta de piche e penas. A vítima fica pasma por 1 rodada e frustrada (Vontade CD Int evita a condição pasmo). Uma criatura só pode ficar pasma por esta armadilha uma vez por cena.\n\n• Fumaça. Uma nuvem de fumaça espessa obscurece toda a visão na área e dura até o fim da cena. Criaturas a até 1,5m têm camuflagem leve e criaturas a partir de 3m têm camuflagem total.\n\n• Luz. Criaturas na área ficam cegas por 1d4 rodadas e depois ofuscadas (Reflexos CD Int evita a condição cego).\n\n• Mola. A criatura é empurrada 9m na direção oposta ao centro da armadilha e fica caída (Reflexos CD Int evita o empurrão). Se colidir com algum obstáculo no caminho do empurrão, a vítima sofre 2d6 pontos de dano de impacto.\n\n• Mina. Criaturas na área sofrem 4d6 pontos de dano de impacto e são empurradas 3m na direção oposta ao centro da armadilha (Reflexos CD Int reduz à metade e evita o empurrão).\n\n• Substância Enervante. Criaturas na área são cobertas por substâncias enervantes que impedem que elas façam quaisquer ações que exijam calma ou concentração (como lançar magias) até se limparem (uma ação padrão)."
     },
     {
       "page": 120,
@@ -7750,7 +7750,7 @@
       "page": 120,
       "group": "Distinção",
       "origin": "Arqueiro de Lenórienn",
-      "name": "energizar arco",
+      "name": "Energizar Arco",
       "requirements": "treinado em Misticismo e Pontaria, habilidade de classe Magias, Foco em Arma (qualquer arco).",
       "description": "A primeira técnica aprendida pelo arqueiro de Lenórienn é entrelaçar sua magia com sua arma. Você aprende a magia Arma Mágica e pode lançá-la em seu arco arcano como uma ação de movimento (em vez de uma ação padrão). Se aprender novamente essa magia, seu custo diminui em –1 PM."
     },
@@ -7940,20 +7940,20 @@
       "group": "Distinção",
       "origin": "Caçador de Dragões",
       "name": "Evasão do Caçador",
-      "requirements": "treinado em Reflexos, Destemor Inflamado. rton possui aventureiros tão estranhos quanto variados. Muitos não recorrem a espadas pesadas ou armaduras imponentes, nem confiam apenas em força bruta. Dominam técnicas antigas de combate desarmado, com movimentos acrobáticos, profunda dedicação e um enorme respeito por seus colegas e — principalmente — por seus oponentes. A maioria dessas técnicas vem de Tamu-ra. Essa terra de tradições arraigadas educa seus lutadores de formas únicas. Embora haja em Tamu-ra simples brigões que aprendem batendo e apanhando, como em qualquer lugar, no Império de Jade dojos ou escolas de artes marciais são instituições respeitadas. A linhagem de mestres e discípulos é algo tão solene quanto sua linhagem familiar. Um estudante das artes marciais tradicionais tamuranianas pode recitar quem é seu mestre, o mestre de seu mestre e assim por diante, até a origem (muitas vezes mítica) de seu estilo. Um artista marcial tradicional tamuraniano também não aprende qualquer técnica, usando as manobras mais eficientes, independente de sua procedência. Isso é o caminho mais rápido, mais prático, sim. Mas, para os adeptos dessas tradições, luta não é apenas sobre machucar um oponente. Cada movimento tem um significado espiritual, uma lição a passar. Assim, esses artistas utilizam apenas as técnicas codificadas por seu estilo. Sua evolução não é medida segundo os inimigos que derrota, mas avaliada por seu mestre, que lhe confere graduações sucessivas quando acha que ele merece. Contudo, apesar de toda essa tradição, toda essa disciplina, a maioria dos estudantes de um dojo nunca chega ao ápice do que essas escolas podem ensinar. Mesmo que alcancem a maior graduação, partem em aventuras, ou se desgarram dos ensinamentos, ou usam técnicas de outros estilos... Ou apenas encaram seu aprendizado como uma ferramenta poderosa. Poucos, muito poucos, continuam no dojo após aprender tudo que ele pode ensinar. Esses são os verdadeiros escolásticos de um estilo marcial tamuraniano, que vivem seus ensinamentos a cada dia, para quem a escola é mais importante que qualquer feudo, o treino estruturado é mais emocionante que qualquer aventura. Cada um deles é o melhor aluno de seu mestre, o exemplo que todos os outros devem seguir, talvez destinado a herdar a escola e continuar sua tradição. O campeão de dojo. O campeão de dojo é um artista marcial extremo, combinando destreza, disciplina e coragem em estilos de combate espantosos, com habilidades que parecem mágicas. Inspirados por histórias de heróis lendários e mestres invencíveis dos antigos salões de treinamento, dedicam suas vidas à perfeição do corpo e da mente. Não apenas lutam de mãos vazias, mas também manejam com maestria armas tradicionais tamuranianas, como bastões, nunchakus e lanças. Cada golpe é uma dança; cada movimento, uma obra de arte. Para eles, batalha não é apenas questão de força, mas de equilíbrio, precisão e estratégia. Campeões de dojo são conhecidos por sua impressionante habilidade atlética. Podem correr pelas paredes, saltar sobre obstáculos impossíveis e mover-se com a leveza de uma folha ao vento. Muitos utilizam tais habilidades não apenas para lutar, mas também para explorar ruínas esquecidas, atravessar abismos traiçoeiros, derrotar armadilhas letais ou escapar de situações desesperadoras. Seu corpo é um templo e uma arma, aprimorado continuamente — o campeão de dojo não luta apenas contra inimigos, mas contra seus próprios limites. Não busca apenas vitória, mas honrar seu mestre, sua escola e seu estilo. Apesar de sua dedicação às artes marciais, campeões de dojo nem sempre são monges reclusos. Embora o dojo possa ser um mosteiro, uma fortaleza oculta ou outro local isolado, também pode ser um centro de treinamento em uma aldeia ou área urbana, aberto a todos que estejam dispostos a se esforçar. Frequentando uma mesma escola durante a vida toda, muitos campeões se tornam protetores de suas comunidades, heróis que defendem os fracos e enfrentam o mal que ameaça seu lar Outros partem em aventuras, buscando testar suas habilidades contra oponentes fortes, levar o legado de seu dojo por toda Arton. Mas voltam de tempos em tempos para honrar suas responsabilidades. Afinal, cada dojo só pode ter um campeão, e aceitar este título significa carregar o fardo que ele impõe. Todo dojo tem origem tamuraniana — ou seja, localiza-se em Tamu-ra, Nitamu-ra ou em alguma outra comunidade de imigrantes. Contudo, existem campeões de todas as raças e etnias. A disciplina, afinal, pode se manifestar em pessoas de qualquer origem.",
+      "requirements": "treinado em Reflexos, Destemor Inflamado.",
       "description": "O caçador de dragões sabe o momento exato em que deve se esquivar. Quando sofre um efeito que permite um teste de Reflexos para reduzir o dano à metade, você não sofre dano nenhum se passar e sofre apenas metade do dano se falhar. Além disso, uma vez por rodada, quando passa em um teste de Reflexos, você pode percorrer até metade do seu deslocamento. Esta habilidade exige liberdade de movimentos; você não pode usá-la se estiver na condição imóvel."
     },
     {
       "page": 132,
       "group": "Distinção",
-      "origin": "Caçador de Dragões",
+      "origin": "Campeão de Dojo",
       "name": "Foco Marcial",
       "description": "O campeão de dojo aprende a concentrar sua mente em um único ataque. Você pode gastar uma ação de movimento para receber +1d8 na rolagem de dano de seu próximo ataque desarmado feito nessa rodada."
     },
     {
       "page": 132,
       "group": "Distinção",
-      "origin": "Caçador de Dragões",
+      "origin": "Campeão de Dojo",
       "name": "Golpe Concentrado",
       "requirements": "Sab 2, Briga.",
       "description": "A primeira técnica dominada pelo campeão é canalizar sua energia em seus golpes. Você pode gastar uma ação de movimento e 2 PM para se concentrar em seus golpes. Quando faz isso, até o fim da cena você recebe +1d8 em suas rolagens de dano desarmado."
@@ -7961,7 +7961,7 @@
     {
       "page": 132,
       "group": "Distinção",
-      "origin": "Caçador de Dragões",
+      "origin": "Campeão de Dojo",
       "name": "Caminho da Mão Armada",
       "requirements": "Golpe Concentrado.",
       "description": "O treinamento de um campeão por vezes envolve dominar as armas tradicionais de seu dojo. Escolha três armas corpo a corpo com as quais tenha proficiência. Para você, essas armas contam como ataques desarmados para efeitos que interagem com eles de qualquer forma e, quando ataca com uma delas, você pode usar o dano básico da arma ou seu dano desarmado, o que for melhor."
@@ -7969,7 +7969,7 @@
     {
       "page": 132,
       "group": "Distinção",
-      "origin": "Caçador de Dragões",
+      "origin": "Campeão de Dojo",
       "name": "Caminhar do Dragão",
       "requirements": "treinado em Atletismo, Golpe Concentrado.",
       "description": "O treinamento do campeão de dojo torna seus passos mais leves que o ar. Você recebe +5 em Atletismo e pode gastar 1 PM para “correr no ar” por 1 rodada, como se tivesse deslocamento de voo igual ao seu deslocamento base. Você deve terminar seu movimento sobre o chão ou outra superfície firme, ou cairá ao solo."
@@ -7977,7 +7977,7 @@
     {
       "page": 132,
       "group": "Distinção",
-      "origin": "Caçador de Dragões",
+      "origin": "Campeão de Dojo",
       "name": "Controlar a Respiração",
       "requirements": "Golpe Concentrado.",
       "description": "Graças a seu treinamento intenso, o campeão de dojo se torna mestre do próprio corpo. Você pode gastar uma ação de movimento e uma quantidade de PM limitada por sua Sabedoria. Para cada PM que gastar, recupera 2d6 pontos de vida. Para cada dois outros poderes da distinção que você possui, cada dado de cura aumenta em um passo."
@@ -7985,7 +7985,7 @@
     {
       "page": 132,
       "group": "Distinção",
-      "origin": "Caçador de Dragões",
+      "origin": "Campeão de Dojo",
       "name": "Sentidos do Tigre",
       "requirements": "Golpe Concentrado.",
       "description": "Aprimorados por anos de treinamento, os sentidos do campeão protegem-no de qualquer ameaça. Você soma sua Sabedoria na Defesa e em Reflexos. Esta habilidade exige liberdade de movimentos; você não pode usá-la se estiver de armadura pesada ou na condição imóvel."
@@ -8087,14 +8087,14 @@
     {
       "page": 141,
       "group": "Distinção",
-      "origin": "Cavaleiro do corvo",
+      "origin": "Cavaleiro do Corvo",
       "name": "Não Tenho Nome",
       "description": "O treinamento de um Cavaleiro do Corvo é potencialmente letal, mas eficiente. Você aprende a Língua dos Corvos (veja o quadro) e recebe imunidade a medo. Além disso, perde a habilidade Código de Honra (caso a tenha)."
     },
     {
       "page": 141,
       "group": "Distinção",
-      "origin": "Cavaleiro do corvo",
+      "origin": "Cavaleiro do Corvo",
       "name": "reconhecimento e infiltração",
       "requirements": "treinado em Furtividade e Guerra, proficiência com armaduras pesadas.",
       "description": "Para cumprir sua missão, o Corvo deve se mover de forma rápida e silenciosa mesmo equipado. Seu deslocamento aumenta em +3m, você não sofre penalidade por armadura e a penalidade que você sofre por fazer uma ação chamativa quando usa Furtividade muda para –10."
@@ -8102,7 +8102,7 @@
     {
       "page": 141,
       "group": "Distinção",
-      "origin": "Cavaleiro do corvo",
+      "origin": "Cavaleiro do Corvo",
       "name": "A Qualquer Custo",
       "requirements": "Reconhecimento e Infiltração.",
       "description": "Para um Cavaleiro do Corvo, nada é mais importante que o sucesso da missão. Você pode declarar um determinado objetivo como sua missão. Esse objetivo deve ser algo específico, como “eliminar o dragão da Floresta dos Cem Olhos” ou “resgatar o sacerdote capturado pelos bandidos de estrada”. A preparação para a missão leva 1 dia, exige o gasto de T$ 500 em materiais e serviços (mapas, informantes etc.) e fornece um dos benefícios abaixo. Para cada outros dois poderes da distinção, fornece um benefício adicional diferente. •Busca e Destruição. Uma de suas armas se torna uma arma anticriatura contra um tipo a sua escolha. •Guerra Não Convencional. Você se torna treinado em duas perícias a sua escolha. •Inteligência Militar. Você pode usar Guerra no lugar de duas perícias a sua escolha entre Conhecimento, Intuição, Investigação, Percepção e Sobrevivência. Você só pode ter uma missão de cada vez."
@@ -8110,7 +8110,7 @@
     {
       "page": 141,
       "group": "Distinção",
-      "origin": "Cavaleiro do corvo",
+      "origin": "Cavaleiro do Corvo",
       "name": "Atrás das Linhas Inimigas",
       "requirements": "Reconhecimento e Infiltração.",
       "description": "O Cavaleiro do Corvo aprende a sobreviver em território dominado pelo inimigo. Você recebe imunidade a atordoamento e cansaço e sua recuperação por descanso nunca é inferior a normal."
@@ -8118,7 +8118,7 @@
     {
       "page": 141,
       "group": "Distinção",
-      "origin": "Cavaleiro do corvo",
+      "origin": "Cavaleiro do Corvo",
       "name": "Das Trevas",
       "requirements": "Duelo, Atrás das Linhas Inimigas.",
       "description": "Para o Cavaleiro do Corvo, a melhor tática é matar o inimigo antes que ele perceba a morte chegando. Quando ataca um oponente desprevenido ou que você esteja flanqueando, e que você tenha escolhido como alvo da habilidade Duelo, os bônus dessa habilidade contra esse oponente aumentam em +2."
@@ -8126,7 +8126,7 @@
     {
       "page": 141,
       "group": "Distinção",
-      "origin": "Cavaleiro do corvo",
+      "origin": "Cavaleiro do Corvo",
       "name": "Ferramenta de Morte",
       "requirements": "A Qualquer Custo, deve ter liderado um grupo de aventureiros em pelo menos dois combates vitoriosos (para efeitos deste requisito, liderar significa participar do combate apenas auxiliando seus aliados, como com testes para ajudar ou usando habilidades que forneçam bônus aos testes deles).",
       "description": "O Cavaleiro do Corvo aprende a compartilhar seu treinamento com seus aliados. Você pode gastar uma ação de movimento e uma quantidade de PM a sua escolha (limitada pela sua Inteligência) para coordenar um ataque contra um oponente em alcance curto. Até o início do seu próximo turno, você e seus aliados recebem um bônus igual ao total de PM gastos em testes de ataque e rolagens de dano e na margem de ameaça contra esse oponente. Este poder só pode ser usado uma vez contra a mesma criatura em cada cena."
@@ -8134,7 +8134,7 @@
     {
       "page": 141,
       "group": "Distinção",
-      "origin": "Cavaleiro do corvo",
+      "origin": "Cavaleiro do Corvo",
       "name": "Postura de Combate: Tomada Furtiva",
       "requirements": "treinado em Pontaria, Reconhecimento e Infiltração.",
       "description": "Cavaleiros do Corvo aprendem a se mover em silêncio, enquanto avançam pelas linhas inimigas. Você pode realizar a ação mirar como ação livre, não sofre penalidade em testes de Furtividade por se mover ao seu deslocamento normal e recebe +2 em testes de ataque e rolagens de dano com ataques à distância. Esse bônus aumenta em +1 para cada dois outros poderes da distinção."
@@ -8142,7 +8142,7 @@
     {
       "page": 141,
       "group": "Distinção",
-      "origin": "Cavaleiro do corvo",
+      "origin": "Cavaleiro do Corvo",
       "name": "Trazemos a Luz",
       "requirements": "Das Trevas.",
       "description": "O Cavaleiro do Corvo une corpo, mente e conhecimento em um conjunto letal. Uma vez por combate, você pode gastar uma ação de movimento e 3 PM para fazer um teste de Guerra. Você recebe uma quantidade de PV temporários igual ao resultado desse teste e, para cada 10 pontos no resultado, recebe +1 em testes de ataque e rolagens de dano. Além disso, se o resultado for 30 ou mais, você ignora a imunidade a acertos críticos e ataques furtivos de seus inimigos. Esses efeitos duram até o fim da cena."
@@ -8205,14 +8205,14 @@
     {
       "page": 147,
       "group": "Distinção",
-      "origin": "Chapéu-preto",
+      "origin": "Chapéu-Preto",
       "name": "Esse Maldito Chapéu",
       "description": "Você recebe um “chapéu preto”, um item que representa sua maldição (veja o quadro). Você recebe +2 em Intimidação e na CD dos seus efeitos de medo, mas sofre –2 em Adestramento, Atuação e Diplomacia."
     },
     {
       "page": 147,
       "group": "Distinção",
-      "origin": "Chapéu-preto",
+      "origin": "Chapéu-Preto",
       "name": "Coração Duro",
       "requirements": "treinado em Luta ou Pontaria, Presença Aterradora.",
       "description": "Não é fácil abalar o chapéu-preto, pois ele próprio já cometeu todo tipo de atrocidades. Você recebe +2 em rolagens de dano com armas e imunidade a medo (ou +2 em Vontade, se já for imune a medo). Este poder não elimina fobias raciais, como o medo de altura dos minotauros."
@@ -8220,7 +8220,7 @@
     {
       "page": 147,
       "group": "Distinção",
-      "origin": "Chapéu-preto",
+      "origin": "Chapéu-Preto",
       "name": "Bala nas Costas",
       "requirements": "Coração Duro, dois outros poderes da distinção.",
       "description": "Se um chapéu-preto realmente hábil quiser matá-lo, você não ficará sabendo — já estará morto. Sempre que atacar um oponente pela primeira vez na cena, você pode gastar 1 PM para receber +10 na margem de ameaça desse ataque."
@@ -8228,7 +8228,7 @@
     {
       "page": 147,
       "group": "Distinção",
-      "origin": "Chapéu-preto",
+      "origin": "Chapéu-Preto",
       "name": "Congelar o Inferno",
       "requirements": "Coração Duro, dois outros poderes da distinção.",
       "description": "Quando surge um bandido realmente assustador, o tempo esfria, o sol empalidece, os animais fogem e até as pedras tremem de medo. Os mais infames chapéus-pretos podem fazer uma estátua baixar os olhos. Quando usa um efeito de medo, você pode gastar 2 PM para ignorar quaisquer imunidades a medo e efeitos mentais dos alvos."
@@ -8236,7 +8236,7 @@
     {
       "page": 147,
       "group": "Distinção",
-      "origin": "Chapéu-preto",
+      "origin": "Chapéu-Preto",
       "name": "Dance!",
       "requirements": "Coração Duro.",
       "description": "Todos os gestos do chapéu-preto inspiram ameaça. Quando faz um teste de Intimidação, você pode gastar 2 PM para fazer uma demonstração de habilidade com sua arma como parte desse teste. Se fizer isso, você recebe um bônus em seu teste de Intimidação igual ao atributo-chave de ataque com a arma que está usando."
@@ -8244,7 +8244,7 @@
     {
       "page": 147,
       "group": "Distinção",
-      "origin": "Chapéu-preto",
+      "origin": "Chapéu-Preto",
       "name": "Olhos de Chumbo",
       "requirements": "Coração Duro, ser procurado pelas autoridades por um crime.",
       "description": "Quando um chapéu-preto chega à cidade, é melhor fugir. E quando ele olha em seus olhos, você logo precisa de uma calça limpa. Você projeta uma aura de medo com 9m de raio. Todas as criaturas a sua escolha nessa aura sofrem Todo chapéu-preto possui um objeto que é a marca de sua maldição. Esse objeto está sempre visível em sua pessoa e é imediatamente reconhecível como maligno ou sinistro. Pode ser um colar, uma fivela, um anel, uma arma… Contudo, as histórias de Smokestone geralmente identificam esse objeto como um chapéu de pistoleiro. Assim, seja o que for, é chamado de “chapéu preto”. O chapéu nunca fica longe do personagem por muito tempo. Se for perdido, roubado ou destruído, surge no corpo do personagem na cena seguinte. Nem mesmo uma magia Purificação é capaz de separar o chapéu do personagem permanentemente. Habilidades como Forma Selvagem e magias como Disfarce Ilusório também não escondem o chapéu preto. Se o personagem puder ser visto, o chapéu preto também poderá. A critério do mestre, o portador de um chapéu preto pode empreender uma jornada de redenção para se livrar da maldição. Se for bem-sucedido, ele se livra da maldição e do chapéu. Nesse caso, perde a distinção e todos os poderes de chapéu-preto que possui, mas pode usar as regras de treinamento para adquirir outros em seu lugar. –2 em rolagens de dano e na Defesa. Essa penalidade aumenta em –1 para cada dois outros poderes da distinção que você possuir. Medo."
@@ -8252,7 +8252,7 @@
     {
       "page": 147,
       "group": "Distinção",
-      "origin": "Chapéu-preto",
+      "origin": "Chapéu-Preto",
       "name": "Rápido ou Morto",
       "requirements": "treinado em Iniciativa, Coração Duro.",
       "description": "Quanto mais notório o bandido, mais ele precisa estar preparado para matar. Você recebe +2 em Iniciativa e +3m em seu deslocamento. Esses bônus aumentam respectivamente em +1 e +1,5m para cada dois outros poderes da distinção que você possuir."
@@ -8260,7 +8260,7 @@
     {
       "page": 147,
       "group": "Distinção",
-      "origin": "Chapéu-preto",
+      "origin": "Chapéu-Preto",
       "name": "Tiro à Traição",
       "requirements": "Coração Duro, ter feito pelo menos três acertos críticos em alvos desprevenidos.",
       "description": "Nunca dê as costas a um chapéu-preto. O dano de seus ataques com armas contra alvos desprevenidos ou sob alguma condição de medo aumenta em um passo."
@@ -8348,7 +8348,7 @@
       "group": "Distinção",
       "origin": "Dracomante Real",
       "name": "Memória Dracônica",
-      "requirements": "Dracomancia. Benthos, o Dragão-Rei dos Mares, não domina a magia arcana — pelo menos até onde se sabe. Mesmo assim, o poder de um Dragão-Real é tamanho que um dracomante pode se dedicar a ele, e assim adquirir suas capacidades. Contudo, isso leva a uma pergunta: como um candidato pode “ter contato direto” com uma magia de Benthos, se elas não existem? A admissão para dracomante real do Dragão-Rei dos Mares é ao mesmo tempo mais simples e mais desafiadora. O candidato precisa invocar Benthos de seu covil subaquático — um feito que aconteceu apenas algumas vezes na história de Arton — e lidar com as consequências disso. Se o candidato vai convencer os xamãs de Khubar a realizar o ritual que chama Benthos ou vencer essa etapa de alguma outra forma, cabe a ele mesmo descobrir.",
+      "requirements": "Dracomancia.",
       "description": "Assim como um verdadeiro dragão, o dracomante usa seu elemento de forma natural e instintiva. Você pode memorizar um número de magias adicionais por dia igual ao total de poderes da distinção que possui, mas só pode memorizar dessa forma magias que causam dano do mesmo tipo que a essência dracônica de seu mestre."
     },
     {
@@ -8418,8 +8418,8 @@
       "group": "Distinção",
       "origin": "Engenhoqueiro Goblin",
       "name": "Aprimorar Bugiganga",
-      "requirements": "Engenhoqueiro, Vitalidade. •Bateria Potente. A CD para resistir à engenhoca aumenta em +1d4. •Bobina Poderosa. Aumenta os dados de cura ou de dano da engenhoca em um passo (até um máximo de d12). •Cristal Canalizador. Aumenta o limite de PM que você pode gastar em aprimoramentos da engenhoca em +1d4. •Etiqueta de Instruções. A CD do teste para ativar a engenhoca diminui em –1d10. •Luneta Aproximadora. Aumenta o alcance da engenhoca em 1d3 –1 passos (de curto para médio, de médio para longo).",
-      "description": "Aceitando uma explosão ocasional, o engenhoqueiro fica livre para tentar criações ainda “melhores”. Você pode gastar 1 hora de trabalho e T$ 100 para instalar uma das gambiarras a seguir em uma de suas engenhocas. Cada engenhoca pode ter uma gambiarra para cada poder da distinção que você possui. Por sua natureza experimental, cada gambiarra aumenta o valor de falha automática da engenhoca em 1 (uma engenhoca com duas gambiarras falha automaticamente se você rolar 1, 2 ou 3 no teste de ativação). Gambiarras iguais não se acumulam, mas seus efeitos se acumulam com os de aparatos (veja p. 235). O efeito de cada gambiarra é rolado a cada uso da engenhoca."
+      "requirements": "Engenhoqueiro, Vitalidade.",
+      "description": "Aceitando uma explosão ocasional, o engenhoqueiro fica livre para tentar criações ainda “melhores”. Você pode gastar 1 hora de trabalho e T$ 100 para instalar uma das gambiarras a seguir em uma de suas engenhocas. Cada engenhoca pode ter uma gambiarra para cada poder da distinção que você possui. Por sua natureza experimental, cada gambiarra aumenta o valor de falha automática da engenhoca em 1 (uma engenhoca com duas gambiarras falha automaticamente se você rolar 1, 2 ou 3 no teste de ativação). Gambiarras iguais não se acumulam, mas seus efeitos se acumulam com os de aparatos (veja p. 235). O efeito de cada gambiarra é rolado a cada uso da engenhoca.\n\n•Bateria Potente. A CD para resistir à engenhoca aumenta em +1d4.\n\n•Bobina Poderosa. Aumenta os dados de cura ou de dano da engenhoca em um passo (até um máximo de d12).\n\n•Cristal Canalizador. Aumenta o limite de PM que você pode gastar em aprimoramentos da engenhoca em +1d4.\n\n•Etiqueta de Instruções. A CD do teste para ativar a engenhoca diminui em –1d10.\n\n•Luneta Aproximadora. Aumenta o alcance da engenhoca em 1d3 –1 passos (de curto para médio, de médio para longo)."
     },
     {
       "page": 159,
@@ -8724,7 +8724,7 @@
       "group": "Distinção",
       "origin": "Mago da Ordem do Vazio",
       "name": "Exercitar os Músculos Arcanos",
-      "requirements": "Magia Experimental. Os magos da Ordem do Vazio empregam componentes especiais para canalizar seu mana na forma de magias. Um componente especial é um material mundano, como retalhos de tecido, pedaços de queijo ou fios de cabelo. Esse componente deve ser empunhado da mesma forma que um componente material (o mago pode usar a mesma mão para ambos) e é consumido da mesma maneira. Cada mago da Ordem do Vazio possui seu próprio componente especial, determinado quando ele ingressa na Ordem. Um componente especial é algo de preço insignificante, que pode ser encontrado no meio ambiente. Uma vez por dia, você consegue reunir um punhado de seu componente especial enquanto executa suas outras tarefas. Se dedicar um dia inteiro para reunir seu componente especial, em vez disso encontra 1d3+1 punhados. Um punhado de componente especial ocupa 1 espaço e é suficiente para 5 magias. A critério do mestre, pode não ser possível encontrar seu componente especial em determinados lugares (um mago da Ordem do Vazio que usa sementes de maçã, por exemplo, poderia ter dificuldade de encontrá-las em uma masmorra abandonada).",
+      "requirements": "Magia Experimental.",
       "description": "“A magia é uma arte que deve ser domada como uma fera.” Você pode executar uma rápida série de exercícios mágicos, evocando o treinamento de seus fundamentos arcanos. O custo da sua próxima magia lançada nessa cena diminui em –1 PM (cumulativo com outras reduções de custo). A cada vez que usar este poder novamente na mesma cena, você fica fatigado (essa condição é cumulativa e o afeta mesmo que você seja imune a ela)."
     },
     {
@@ -8746,14 +8746,14 @@
     {
       "page": 180,
       "group": "Distinção",
-      "origin": "Mago de batalha de Wynlla",
+      "origin": "Mago de Batalha de Wynlla",
       "name": "Armamento Esotérico",
       "description": "Nas mãos de um Mago de Batalha, qualquer item esotérico é uma arma. Quando você usa um item esotérico para lançar uma magia, a CD para resistir a ela aumenta em +1."
     },
     {
       "page": 180,
       "group": "Distinção",
-      "origin": "Mago de batalha de Wynlla",
+      "origin": "Mago de Batalha de Wynlla",
       "name": "Conjurador Encouraçado",
       "requirements": "habilidade de classe Magias, lançar magias arcanas de 2º círculo, treinado em Misticismo, Arcano de Batalha.",
       "description": "Como uma fortaleza móvel, o Mago de Batalha avança implacável, despejando morte e destruição. Você recebe proficiência com armaduras pesadas e pode lançar magias arcanas de armadura sem fazer testes de Misticismo. Para cada outro poder da distinção que possui, você recebe +1 na Defesa com armaduras pesadas."
@@ -8761,7 +8761,7 @@
     {
       "page": 180,
       "group": "Distinção",
-      "origin": "Mago de batalha de Wynlla",
+      "origin": "Mago de Batalha de Wynlla",
       "name": "Arsenal Arcano",
       "requirements": "treinado em Luta ou Pontaria, Conjurador Encouraçado.",
       "description": "Embora magias sejam sua arma principal, Magos de Batalha também sabem usar certas armas. Você recebe proficiência com armas marciais e pode usar armas como se fossem itens esotéricos. Quando usa uma arma dessa forma, você pode somar o bônus de dano de melhorias e encantos da arma ao de seu poder Arcano de Batalha. Além disso, o material especial da arma afeta suas magias com seu efeito de esotérico. Por fim, você pode trocar o atributo de dano da arma por seu atributo-chave de magias."
@@ -8769,7 +8769,7 @@
     {
       "page": 180,
       "group": "Distinção",
-      "origin": "Mago de batalha de Wynlla",
+      "origin": "Mago de Batalha de Wynlla",
       "name": "Conjuração MAGIBÉLICA",
       "requirements": "Conjurador Encouraçado.",
       "description": "As técnicas do Mago de Batalha tornam suas magias devastadoras, mas cobram um preço de seu corpo. Escolha uma técnica de conjuração magibélica (veja o quadro na página anterior). Uma vez feita, essa escolha não pode ser mudada. Para cada outro poder da distinção diferente (exceto Conjurador Encouraçado), você pode escolher uma técnica diferente."
@@ -8777,7 +8777,7 @@
     {
       "page": 180,
       "group": "Distinção",
-      "origin": "Mago de batalha de Wynlla",
+      "origin": "Mago de Batalha de Wynlla",
       "name": "Guarda Mágica",
       "requirements": "treinado em Fortitude, Conjurador Encouraçado.",
       "description": "Mestre em utilizar suas magias como arma, o Mago de Batalha também aprende a usá-las como defesa. Quando lança uma magia arcana, você recebe uma quantidade de PV temporários, que duram até o início do seu próximo turno, igual ao total de PM gastos na magia."
@@ -8785,7 +8785,7 @@
     {
       "page": 180,
       "group": "Distinção",
-      "origin": "Mago de batalha de Wynlla",
+      "origin": "Mago de Batalha de Wynlla",
       "name": "Infantaria Arcana",
       "requirements": "treinado em Guerra, Conjurador Encouraçado, vencer dez combates usando um item esotérico pelo menos uma vez em cada um.",
       "description": "O Mago de Batalha é perito em usar itens esotéricos como armas. Se lançar uma magia empunhando um item esotérico, você soma o número de poderes da distinção que possui ao bônus de dano de seu poder Arcano de Batalha. Além disso, criaturas que rolem um resultado 1 no teste de resistência de uma magia de dano sua sofrem +50% de dano da magia."
@@ -8912,7 +8912,7 @@
       "group": "Distinção",
       "origin": "Mestre Cozinheiro",
       "name": "Banquete de Aventureiros",
-      "requirements": "três poderes da distinção. fim do dia. A cada outro poder da distinção que você possui, esse dado de bônus aumenta em um passo. • Especiarias Picantes. Tão ardidas que fazem bárbaros chorar, são encontradas em planícies e terrenos urbanos. O prato fornece +1d4 em um teste de Acrobacia, Atletismo, Iniciativa ou Reflexos realizado até o fim do dia. A cada outro poder da distinção que você possui, esse dado de bônus aumenta em um passo. • Núcleo de Temperatura.Encontrados em terrenos de temperaturas extremas, estes minerais emitem frio ou calor capazes de amplificar as propriedades dos alimentos. Os bônus numéricos e em dados do prato aumentam em +1. • Raízes Curativas. Encontradas em pântanos e subterrâneos, estas ervas fornecem +1d4 em um teste de resistência. A cada outro poder da distinção que você possui, esse dado de bônus aumenta em um passo. • Sal Azul.Encontrado em montanhas e terreno aquático, este ingrediente misterioso armazena energias místicas. O prato fornece +1 PM temporário. Esse bônus aumenta em +1 PM para cada outro poder da distinção que você possui.",
+      "requirements": "três poderes da distinção.",
       "description": "“Comida faz mais do que sustentar — ela conecta. Memórias. Sentimentos. Pessoas. E, conectados, somos mais fortes.” Uma vez por tempo entre aventuras, você pode gastar uma quantidade de ingredientes monstruosos igual ao número de poderes da distinção que possui para preparar um banquete para seu grupo. Os participantes desse banquete recebem, durante a próxima aventura, uma quantidade de dados de auxílio (d6) igual à quantidade de ingredientes gastos no banquete. Sempre que fizer um teste de perícia, você pode gastar 1 dado de auxílio e adicionar o resultado como bônus no teste. Se 3 ou mais ingredientes diferentes forem usados no banquete, os dados de auxílio tornam-se d8."
     },
     {
@@ -8975,20 +8975,20 @@
       "group": "Distinção",
       "origin": "Mestre dos Desejos",
       "name": "Sempre Disponível",
-      "requirements": "Gênio da Lâmpada. estudo de artes marciais e de magia arcana parecem completamente distintos, mas na verdade têm muito em comum. Ambos fazem uso de gestos elaborados dominados através de anos de estudo, treino e disciplina. Ambos dependem mais de precisão e técnica do que de força bruta. Ambos costumam ser ensinados por mestres que dominam segredos assombrosos. Dizem as lendas contadas nos jardins de Tamura que os gênios foram os primeiros a perceber essas semelhanças. Aproveitando sua longevidade natural, essas poderosas criaturas mágicas dominaram várias formas de combate desarmado e mesclaram- -nas com sua aptidão mágica inata para desenvolver o estilo de luta conhecido atualmente como mahou-jutsu. Através dessa arte secreta, seus praticantes conseguem combinar os movimentos das técnicas de combate desarmado com os gestos arcanos necessários para conjurar magias arcanas, disparando bolas de fogo e relâmpagos quase simultaneamente a seus socos e chutes. Porém, mesmo esse efeito impressionante reflete apenas o primeiro de seus mistérios. Conforme trilha o caminho da magia e aprofunda seu conhecimento sobre as energias arcanas, o mestre mahou-jutsu aprende a canalizar essa força sobrenatural através de posturas especializadas. Sempre em busca da eficiência de movimentos, essas práticas geram magias mais poderosas, ataques mais certeiros, barreiras místicas pessoais e a capacidade de gerar praticamente qualquer efeito mágico através de um punho fechado. Assim como várias artes marciais, o mahou-jutsu tem um significado mais profundo para seus praticantes. Não é apenas combate, mas união de duas partes aparentemente distintas do indivíduo: o instinto (representado pela luta) e o intelecto (representado pela magia). Mestres mahou-jutsu buscam elevar seu espírito não apenas através de meditação e comunhão com Lin-Wu, mas de práticas intelectuais rigorosas. Seu corpo se torna uma extensão de sua mente, seu raciocínio acelera assim como seus movimentos. Existem histórias sobre mestres mahou- -jutsu que, confrontados com algum mistério insolúvel, enigma ou conceito incompreensível, treinavam seu corpo durante meses. Em certo momento, a resposta se revelava, sem que eles precisassem estudar de modo tradicional! Segundo esses relatos, a mente de um mestre mahou-jutsu pode simplesmente tocar verdades fundamentais da Criação, tornando-se mais poderosa do que a de qualquer estudioso tradicional. Como a prática de combate desarmado era especialmente difundida em Tamu-ra, o mahou-jutsu se tornou relativamente famoso no Império de Jade. Durante muito tempo, os maiores mestres dessa arte podiam ser encontrados na ilha, dividindo as cortes com samurais honrados e o clero de Lin-Wu. Muitos se tornavam conselheiros e educadores, compartilhando sua sabedoria com os senhores das terras enquanto educavam seus filhos nas bases de sua arte. Era um arranjo comum justamente por conta da disciplina necessária para dominar o mahou-jutsu, ajudando a produzir uma geração de nobres diligentes e honrados. Infelizmente, a maior parte deles morreu décadas atrás. Quando a Tormenta se abateu sobre o reino, aqueles com habilidades de combate foram os primeiros a cair, investindo contra os invasores para proteger os mais fracos. Mesmo hoje, depois da reconstrução de Tamu-ra, mestres mahou-jutsu são raros. O Imperador Tekametsu deseja mudar essa realidade e retomar a tradição de ensinar disciplina através do mahou-jutsu. Para tanto, tem contratado grupos de aventureiros e enviando-os em missões para os cantos mais improváveis de Arton, em busca de notícias sobre mestres isolados. Os mais bem-sucedidos descobrem a verdadeira ambição do Imperador: através dos relatos desses mestres, viajar para o Reino de Wynna e trazer os gênios responsáveis pela criação da arte a sua corte, onde ensinariam suas técnicas para uma nova geração. Sendo membros de uma tradição tão restrita, mestres mahou-jutsu se consideram parte de uma mesma irmandade. Quase todos se conhecem e a chegada de um novo iniciado é celebrada. Um mestre mahou-jutsu que recém tenha dominado as técnicas pode se ver avassalado pelos veteranos, que desejam oferecer conselhos e incentivá-lo a não se desviar do caminho da magia e do combate desarmado.",
+      "requirements": "Gênio da Lâmpada.",
       "description": "O mestre dos desejos sempre está onde é mais necessário. Você aprende e pode lançar a magia Salto Dimensional. Caso aprenda novamente essa magia, seu custo diminui em –1 PM. Além disso, se um aliado estiver empunhando sua lâmpada e gastar uma ação livre para esfregá-la, até o fim do seu próximo turno você pode lançar essa magia sem pagar seu custo básico, mas deve ter como destino um espaço adjacente à lâmpada."
     },
     {
       "page": 195,
       "group": "Distinção",
-      "origin": "Mestre dos Desejos",
+      "origin": "Mestre Mahou-Jutsu",
       "name": "Palma Mística",
       "description": "A primeira técnica do mahou-jutsu ensina a aplicar a precisão marcial na execução de magias. Enquanto tiver pelo menos uma mão livre, você recebe +2 em testes de ataque realizados como parte de magias (como o aprimoramento de Toque Chocante) e na CD de suas magias arcanas contra alvos em seu alcance corpo a corpo."
     },
     {
       "page": 195,
       "group": "Distinção",
-      "origin": "Mestre dos Desejos",
+      "origin": "Mestre Mahou-Jutsu",
       "name": "Mahou-jutsu",
       "requirements": "lançar magias arcanas, treinado em Misticismo, Briga ou Estilo Desarmado.",
       "description": "O princípio fundamental do mahou-jutsu é a integração fluida de ataques desarmados e magias arcanas. Uma vez por rodada, quando usa uma ação agredir para fazer dois ou mais ataques desarmados, você pode gastar 2 PM para lançar uma magia arcana com execução de ação de movimento ou padrão como ação livre. O círculo máximo de magias que você pode lançar com este poder é limitado pela quantidade de poderes da distinção que possui."
@@ -8996,7 +8996,7 @@
     {
       "page": 195,
       "group": "Distinção",
-      "origin": "Mestre dos Desejos",
+      "origin": "Mestre Mahou-Jutsu",
       "name": "Defesa da Magia",
       "requirements": "Mahou-Jutsu.",
       "description": "O poder arcano fortalece as defesas do mestre mahou-jutsu. Quando lança uma magia arcana, você recebe PV temporários iguais a 5x o círculo da magia lançada. Esses PV duram até o início do seu próximo turno."
@@ -9004,7 +9004,7 @@
     {
       "page": 195,
       "group": "Distinção",
-      "origin": "Mestre dos Desejos",
+      "origin": "Mestre Mahou-Jutsu",
       "name": "Determinação da Dor",
       "requirements": "Con 1, Mahou-Jutsu.",
       "description": "A disciplina do treino permite ao mestre mahou-jutsu tirar forças do próprio sofrimento. Você soma sua Constituição nos testes de Vontade para concentração em magias (Tormenta20, p. 170). Além disso, quando sofre dano, você soma sua Constituição no seu limite de PM para magias arcanas até o fim do seu próximo turno."
@@ -9012,7 +9012,7 @@
     {
       "page": 195,
       "group": "Distinção",
-      "origin": "Mestre dos Desejos",
+      "origin": "Mestre Mahou-Jutsu",
       "name": "Esplendor Vitorioso Inigualável",
       "requirements": "lançar magias arcanas de 2º círculo, Punho Arcano.",
       "description": "Para obter a vitória, o mestre mahou-jutsu pode sacrificar o próprio corpo. Quando lança uma magia de dano, você pode gastar 10 PV para infundi-la com sua própria força vital. Se fizer isso, você soma sua Constituição à CD da magia e o dano básico de seu ataque desarmado ao dano dela."
@@ -9020,7 +9020,7 @@
     {
       "page": 195,
       "group": "Distinção",
-      "origin": "Mestre dos Desejos",
+      "origin": "Mestre Mahou-Jutsu",
       "name": "Punho Arcano",
       "requirements": "Mahou-Jutsu.",
       "description": "Quando o punho de um mestre mahou-jutsu golpeia, carrega consigo os maiores segredos arcanos. Uma vez por rodada, quando lança uma magia arcana com alcance de toque e execução de ação de movimento ou padrão, você pode gastar 2 PM para fazer um ataque desarmado contra o alvo da magia como ação livre. Se acertar esse ataque, a CD da magia aumenta em +1. Para cada dois outros poderes da distinção que você possui, a CD aumenta em +1."
@@ -9225,7 +9225,7 @@
       "group": "Distinção",
       "origin": "Senador",
       "name": "Retórica Impecável",
-      "description": "Enquanto as legiões lutam com gládios e escudos, o senador luta com palavras. Você recebe +2 em Nobreza e pode usar Carisma como atributo-chave dessa perícia (em vez de Inteligência). Nenhum cidadão pode Já fora da legião, o cidadão O posto burocrático dá ao cidadão Senadores ambiciosos e bem Para aqueles de ambição e"
+      "description": "Você recebe +2 em Nobreza e pode usar Carisma no lugar de Inteligência como atributo-chave dessa perícia."
     },
     {
       "page": 210,
@@ -10127,8 +10127,8 @@
       "group": "Distinção",
       "origin": "Bufão de Hyninn",
       "name": "Cabriolas de Bobo",
-      "requirements": "devoto de Hyninn, treinado em Acrobacia e Atuação. Cambalhotas, brincadeiras e bobagens em geral que podem ser empregadas por um bufão de Hyninn para gerar vários efeitos mágicos. Cabriolas contam como Música de Bardo e seguem suas regras (Tormenta20, p. 45). • Deboche Mágico. Escolha uma criatura no alcance e faça um teste de Atuação. Até o fim da cena, na próxima vez que usar uma habilidade mágica, a criatura deve passar em um teste de Vontade (CD igual ao resultado do seu teste de Atuação). Se ela falhar, a habilidade não funciona e quaisquer custos pagos são perdidos. Mental. • Humor Macabro. Escolha uma criatura no alcance. Até o fim da cena, na próxima vez que você ou um aliado causar dano a essa criatura, outra criatura pode fazer um ataque corpo a corpo contra ela como uma reação. • Humor Macabro em Massa. Como Humor Macabro, mas afeta cada criatura a sua escolha no alcance. Pré-requisito: Humor Macabro. • Imitação Irritante. Faça um teste de Atuação oposto ao teste de Vontade de uma criatura no alcance. Se você vencer, até o início do",
-      "description": "O bufão de Hyninn deve ser capaz de entreter os mais diversos públicos. Escolha duas cabriolas (veja o quadro). Uma vez feita, essa escolha não pode ser mudada. A cada outro poder da distinção você pode escolher uma nova cabriola."
+      "requirements": "devoto de Hyninn, treinado em Acrobacia e Atuação.",
+      "description": "O bufão de Hyninn deve ser capaz de entreter os mais diversos públicos. Escolha duas cabriolas (veja o quadro). Uma vez feita, essa escolha não pode ser mudada. A cada outro poder da distinção você pode escolher uma nova cabriola.\n\nCambalhotas, brincadeiras e bobagens em geral que podem ser empregadas por um bufão de Hyninn para gerar vários efeitos mágicos. Cabriolas contam como Música de Bardo e seguem suas regras (Tormenta20, p. 45).\n\n• Deboche Mágico. Escolha uma criatura no alcance e faça um teste de Atuação. Até o fim da cena, na próxima vez que usar uma habilidade mágica, a criatura deve passar em um teste de Vontade (CD igual ao resultado do seu teste de Atuação). Se ela falhar, a habilidade não funciona e quaisquer custos pagos são perdidos. Mental.\n\n• Humor Macabro. Escolha uma criatura no alcance. Até o fim da cena, na próxima vez que você ou um aliado causar dano a essa criatura, outra criatura pode fazer um ataque corpo a corpo contra ela como uma reação.\n\n• Humor Macabro em Massa. Como Humor Macabro, mas afeta cada criatura a sua escolha no alcance. Pré-requisito: Humor Macabro.\n\n• Imitação Irritante. Faça um teste de Atuação oposto ao teste de Vontade de uma criatura no alcance. Se você vencer, até o início do"
     },
     {
       "page": 72,
@@ -10143,7 +10143,7 @@
       "group": "Distinção",
       "origin": "Bufão de Hyninn",
       "name": "Piada Mortal",
-      "requirements": "Cabriolas de Bobo, Canção Assustadora. seu próximo turno o alvo sofre uma penalidade de –5 em quaisquer testes de perícia que já tenha usado nessa cena. Mental. • Passo Hilariante. Faça um teste de Atuação oposto ao teste de Vontade de uma criatura no alcance. Se você vencer, ela fica pasma por 1 rodada (apenas uma vez por cena) e vulnerável por 1d4+1 rodadas. Se você perder, ela fica vulnerável por 1 rodada. • Passo Hilariante em Massa. Como Passo Hilariante, mas afeta cada criatura a sua escolha no alcance. Pré-requisito: Passo Hilariante. • Pirueta Desajeitada. Faça um teste de Atuação oposto pelo teste de Vontade de cada criatura a sua escolha no alcance. Alvos que percam ficam enredados (nos próprios pés) por 1d4+1 rodadas e caídos. Alvos que passem ficam enredados por 1 rodada. Movimento. • Rir da Desgraça Alheia. Faça um teste de Atuação oposto ao teste de Vontade de uma criatura no alcance. Se você vencer, até o fim da cena, sempre que ela falhar em um teste de perícia, sofre uma penalidade cumulativa de –1 nessa perícia até o fim da cena (limitada por seu total de poderes da distinção). Mental.",
+      "requirements": "Cabriolas de Bobo, Canção Assustadora.",
       "description": "“Um deheoni, um ahleniense e um sambur entram numa taverna…” Você pode gastar uma ação completa e 6 PM para contar uma piada tão hilária que o resto da vida parece perder o sentido. Faça um teste de Atuação oposto pela Vontade de uma criatura inteligente (Int –3 ou maior) em alcance curto. Se você vencer, a criatura deve gastar sua próxima ação padrão para atacar a si mesma da maneira mais eficiente possível. Uma criatura só pode ser alvo deste poder uma vez por cena. Mental."
     },
     {
@@ -10284,7 +10284,7 @@
       "group": "Distinção",
       "origin": "Colecionador Monstruoso",
       "name": "Predação Monstruosa",
-      "requirements": "Forma Monstruosa. habilidade outras vezes para aumentar o dano em +1d6. Dilacerar (+1 PM). Se acertar dois ataques de garra em uma criatura na mesma rodada, você causa +2d8 pontos de dano de corte a ela. Meiose Glópica (+1 PM). Quando se transforma, você invoca 1d4+2 glops capangas em espaços desocupados em alcance curto. Você pode gastar uma ação de movimento para fazer os glops andarem (eles têm deslocamento normal e de escalada 6m) ou uma ação padrão para fazê-los causar dano a criaturas adjacentes (1d4 impacto mais 1d4 ácido cada). Os glops têm Defesa 10, 1 PV e falham automaticamente em qualquer teste de resistência ou oposto. Eles não contam em seu limite de parceiros e desaparecem quando morrem ou no fim da cena. Uma vez por rodada, quando sofre dano, você pode sacrificar um glop em alcance curto para reduzir o dano à metade. Órgão Elemental (+1 PM). Uma de suas armas naturais causa +1d6 pontos de dano de um tipo escolhido ao se transformar, entre ácido, eletricidade, fogo e frio. Você pode escolher esta habilidade outras vezes para armas diferentes. Regeneração (+1 PM). Uma vez por cena, você pode gastar 1 PM para receber Cura Acelerada 5. Esta habilidade termina quando tiver curado um total de 30 PV ou no fim da cena. Tentáculos (+1 PM). Uma de suas armas naturais é um tentáculo (dano de impacto) com +3m de alcance. Você pode escolher esta habilidade outras vezes para armas naturais diferentes. Veneno (+2 PM). Uma de suas armas naturais causa 1d12 de perda de vida por veneno. Você pode escolher esta habilidade outras vezes para armas naturais diferentes.",
+      "requirements": "Forma Monstruosa.",
       "description": "Sua voracidade não pode ser controlada. Você pode gastar uma ação completa para devorar um monstro abatido. Se fizer isso, até o fim da aventura você recebe +10 PV e +1 em testes de ataque e rolagens de dano com armas naturais. Para cada outros dois poderes da distinção, você pode acumular esses efeitos uma vez."
     },
     {
@@ -10378,7 +10378,7 @@
       "group": "Distinção",
       "origin": "Detetive de Tanna-Toh",
       "name": "Elementar",
-      "requirements": "Traçar Perfil. lugar de Ofício para identificar itens alquímicos e poções. Além disso, uma vez por aventura, recebe itens alquímicos e poções a sua escolha com preço total de até T$ 200 por poder da distinção que possui. Curandeiro. Alguém versado em medicina. Você pode usar Investigação no lugar de Cura para necropsia e, uma vez por aventura, recebe três doses de um preparado alquímico experimental que duram até serem gastos ou até o fim da aventura. Usar esse preparado é uma ação de movimento e fornece cura acelerada 5 por um número de rodadas igual ao nível do usuário. Erudito. Um acadêmico capaz de auxiliá-lo em pesquisas e estudos. Uma vez por aventura, para cada poder da distinção você recebe 4d4 dados de consulta que duram até serem gastos ou até o fim da aventura. Sempre que fizer um teste de perícia baseada em Inteligência ou Sabedoria, você pode gastar até 2d4 e adicionar o resultado como um bônus no teste. Você pode usar esses dados após ter rolado o dado, mas antes de o mestre dizer ser passou ou não. Estalajadeiro. Uma estalagem pode ser um porto seguro e uma fonte de informações. Nela você tem descanso luxuoso e, quando faz um teste de Investigação para interrogar, rola dois dados e usa o melhor resultado.",
+      "requirements": "Traçar Perfil.",
       "description": "O detetive de Tanna-Toh aprende a ler cenas de crime como um livro. Você pode gastar 10 minutos para analisar a cena de um evento ocorrido há no máximo dois dias por poder da distinção que possui. Se fizer isso, você pode fazer um teste de Investigação para identificar criatura contra o responsável pelo evento (CD Int da criatura) como se ele estivesse presente — e pode usar Traçar Perfil contra ele como o normal —, mas não descobre sua identidade automaticamente. Se o evento foi cometido por mais de uma criatura, considere apenas o líder delas. Você só pode usar este poder uma vez por cena de crime."
     },
     {
@@ -10409,16 +10409,16 @@
       "group": "Distinção",
       "origin": "Exegeta do Akzath",
       "name": "Círculo Externo",
-      "requirements": "treinado em Religião, devoto de Thwor. • Vida. Quando você ou um aliado em alcance curto morre, você pode gastar 3 PM para que a criatura se mantenha viva por mais 1 rodada. Ela ainda sofre os demais efeitos do evento que a matou (como dano, condições etc.) e irá morrer na rodada seguinte, a menos que eles sejam revertidos ou dissipados. Você pode usar esta habilidade mesmo que esteja inconsciente. • Ignorância. Quando uma criatura em alcance curto faz um teste de perícia ou usa uma habilidade com CD, você pode gastar 3 PM para impor uma penalidade de –5 nesse teste ou nessa CD (apenas para esse uso). • Mudança. Você pode rezar uma Missa (Tormenta20, p. 58) especial. Cada participante pode escolher uma característica que possui um atributo-chave (como Defesa, uma habilidade, uma perícia ou o modificador de dano de um item) e substituir esse atributo por outro a sua escolha pela duração do efeito da Missa. • Fim. Você pode gastar uma ação completa e 5 PM para encerrar a cena atual e iniciar uma nova imediatamente. Isso encerra todos os efeitos com duração cena ou de até 10 minutos, mas permite que habilidades com usos limitados pela cena possam ser usadas novamente. Se os participantes da cena haviam rolado Iniciativa, ela deverá ser rolada novamente. Esta habilidade não afeta os eventos narrativos, apenas a duração da cena, e não pode ser usada em uma cena iniciada por ela mesma. • Morte. Quando passa em um teste de Constituição para remover a condição sangrando, você recupera 1d8 PV para cada teste desses já feito nesa mesma cena. Além disso, sempre que faz um acerto crítico em combate ou reduz um inimigo a 0 PV, você recupera 1d8 PV. Se recuperar mais pontos de vida dessa forma que o seu máximo, o excedente se torna PV temporários (cumulativo até o dobro de seu nível de personagem). • Conhecimento. Você pode gastar 3 PM para expandir o conhecimento do Azkath a outros. Escolha uma perícia que exija treinamento. Até o fim da cena, você e seus aliados em alcance curto recebem os benefícios de ser treinado nela. • Continuidade. Uma vez por rodada, quando uma habilidade ou item com duração instantânea é usada em um alvo em alcance curto, você pode gastar 3 PM para que esse efeito seja usado novamente na rodada seguinte sobre o mesmo alvo. Você não pode usar este poder em um efeito que já tenha sido repetido por ele. • Início. Você pode gastar 3 PM para criar uma bolha temporal, dentro da qual o tempo passa mais devagar. Isso funciona como congelar o tempo da magia Controlar o Tempo (Tormenta20, p. 187), exceto que a bolha fornece apenas 1 turno extra. Este efeito só funciona na primeira rodada de cada cena.",
-      "description": "Há várias abordagens para o Akzath, todas igualmente libertadoras. Escolha um dos conceitos abaixo presentes na roda externa do Akzath. Você recebe a habilidade relacionada. Você pode escolher este poder até três vezes para conceitos diferentes, mas a cada vez adicional deve escolher um conceito adjacente a outro que já possua de acordo com o diagrama do Akzath (veja a imagem). Uma vez por dia você pode alterar todos os poderes desta distinção que tiver."
+      "requirements": "treinado em Religião, devoto de Thwor.",
+      "description": "Há várias abordagens para o Akzath, todas igualmente libertadoras. Escolha um dos conceitos abaixo presentes na roda externa do Akzath. Você recebe a habilidade relacionada. Você pode escolher este poder até três vezes para conceitos diferentes, mas a cada vez adicional deve escolher um conceito adjacente a outro que já possua de acordo com o diagrama do Akzath (veja a imagem). Uma vez por dia você pode alterar todos os poderes desta distinção que tiver.\n\n• Vida. Quando você ou um aliado em alcance curto morre, você pode gastar 3 PM para que a criatura se mantenha viva por mais 1 rodada. Ela ainda sofre os demais efeitos do evento que a matou (como dano, condições etc.) e irá morrer na rodada seguinte, a menos que eles sejam revertidos ou dissipados. Você pode usar esta habilidade mesmo que esteja inconsciente.\n\n• Ignorância. Quando uma criatura em alcance curto faz um teste de perícia ou usa uma habilidade com CD, você pode gastar 3 PM para impor uma penalidade de –5 nesse teste ou nessa CD (apenas para esse uso).\n\n• Mudança. Você pode rezar uma Missa (Tormenta20, p. 58) especial. Cada participante pode escolher uma característica que possui um atributo-chave (como Defesa, uma habilidade, uma perícia ou o modificador de dano de um item) e substituir esse atributo por outro a sua escolha pela duração do efeito da Missa.\n\n• Fim. Você pode gastar uma ação completa e 5 PM para encerrar a cena atual e iniciar uma nova imediatamente. Isso encerra todos os efeitos com duração cena ou de até 10 minutos, mas permite que habilidades com usos limitados pela cena possam ser usadas novamente. Se os participantes da cena haviam rolado Iniciativa, ela deverá ser rolada novamente. Esta habilidade não afeta os eventos narrativos, apenas a duração da cena, e não pode ser usada em uma cena iniciada por ela mesma.\n\n• Morte. Quando passa em um teste de Constituição para remover a condição sangrando, você recupera 1d8 PV para cada teste desses já feito nesa mesma cena. Além disso, sempre que faz um acerto crítico em combate ou reduz um inimigo a 0 PV, você recupera 1d8 PV. Se recuperar mais pontos de vida dessa forma que o seu máximo, o excedente se torna PV temporários (cumulativo até o dobro de seu nível de personagem).\n\n• Conhecimento. Você pode gastar 3 PM para expandir o conhecimento do Azkath a outros. Escolha uma perícia que exija treinamento. Até o fim da cena, você e seus aliados em alcance curto recebem os benefícios de ser treinado nela.\n\n• Continuidade. Uma vez por rodada, quando uma habilidade ou item com duração instantânea é usada em um alvo em alcance curto, você pode gastar 3 PM para que esse efeito seja usado novamente na rodada seguinte sobre o mesmo alvo. Você não pode usar este poder em um efeito que já tenha sido repetido por ele.\n\n• Início. Você pode gastar 3 PM para criar uma bolha temporal, dentro da qual o tempo passa mais devagar. Isso funciona como congelar o tempo da magia Controlar o Tempo (Tormenta20, p. 187), exceto que a bolha fornece apenas 1 turno extra. Este efeito só funciona na primeira rodada de cada cena."
     },
     {
       "page": 91,
       "group": "Distinção",
       "origin": "Exegeta do Akzath",
       "name": "Círculo Interno",
-      "requirements": "Vida. • Dentro. Quando lança uma magia com alcance pessoal, você recebe +2 PM para gastar em aprimoramentos. Pré-requisito: Ignorância. • Estagnação. Você pode gastar uma ação padrão e 3 PM para gerar um pulso de estagnação em uma esfera de 6m em alcance médio. Cada criatura nessa área sob um efeito com duração maior que instantânea deve fazer um teste de Vontade (CD Sab). Se falhar, todos estes efeitos são dissipados. Pré-requisito: Mudança. • Trevas. Quando usa uma habilidade mágica que possui teste de resistência, você pode gastar 1 PM. Se fizer isso, alvos que falharem na resistência não podem recuperar pontos de vida por 1 rodada. Pré-requisito: Fim. • Fora. Quando usa uma habilidade mágica com efeito em área, você pode gastar 1 PM. Se fizer isso, você pode excluir da área afetada uma quantidade de alvos igual a sua Sabedoria. Pré-requisito: Morte. • Eles. Inimigos em alcance curto que você possa perceber sofrem uma penalidade de –2 em testes de ataque e rolagens de dano contra você. Essa penalidade aumenta para –5 se estiverem em alcance médio. Pré-requisito: Conhecimento. • Movimento. Uma vez por rodada, quando uma criatura em alcance curto vai fazer uma ação de movimento para se deslocar, você pode gastar 2 PM. Se fizer isso, a criatura deve fazer um teste de Fortitude (CD Sab). Se falhar, ela perde a ação de movimento e você recebe uma ação de movimento adicional em seu próximo turno. Pré-requisito: Continuidade. • Luz. Sempre que rolar o resultado máximo em um dado de cura ou dano de luz, role um dado extra e some ao resultado, repetindo até um limite de dados extras igual ao valor máximo do dado. Pré-requisito: Início.",
-      "description": "A proximidade com todos os aspectos do Akzath é uma consequência natural para o exegeta. Escolha um dos conceitos abaixo presentes na roda interna do Akzath. Você recebe a habilidade relacionada. Você pode escolher este poder até duas vezes para conceitos diferentes. Cada conceito possui como pré-requisito um dos conceitos do Círculo Externo. Quando troca os poderes do Círculo Externo, você também pode trocar os do Círculo Interno. • Nós. No início de cada dia, escolha um número de aliados até o valor de sua Sabedoria. Até o final do dia, em vez de pontos de vida individuais, você e esses aliados compartilham de um total de PV igual à soma dos PV de cada um. Dano, recuperação e perda de vida são todos aplicados a esse total (após aplicar quaisquer habilidades, como RD, do alvo original do dano). Entretanto, se o total de PV acabar, todos os personagens sofrem os efeitos de serem reduzidos a 0 PV ou menos (e cada um ainda morre no seu limite individual de pontos de vida)."
+      "requirements": "Possuir o conceito correspondente do Círculo Externo.",
+      "description": "A proximidade com todos os aspectos do Akzath é uma consequência natural para o exegeta. Escolha um dos conceitos abaixo presentes na roda interna do Akzath. Você recebe a habilidade relacionada. Você pode escolher este poder até duas vezes para conceitos diferentes. Cada conceito possui como pré-requisito um dos conceitos do Círculo Externo. Quando troca os poderes do Círculo Externo, você também pode trocar os do Círculo Interno. • Nós. No início de cada dia, escolha um número de aliados até o valor de sua Sabedoria. Até o final do dia, em vez de pontos de vida individuais, você e esses aliados compartilham de um total de PV igual à soma dos PV de cada um. Dano, recuperação e perda de vida são todos aplicados a esse total (após aplicar quaisquer habilidades, como RD, do alvo original do dano). Entretanto, se o total de PV acabar, todos os personagens sofrem os efeitos de serem reduzidos a 0 PV ou menos (e cada um ainda morre no seu limite individual de pontos de vida). Pré-requisito: Vida.\n\n• Dentro. Quando lança uma magia com alcance pessoal, você recebe +2 PM para gastar em aprimoramentos. Pré-requisito: Ignorância.\n\n• Estagnação. Você pode gastar uma ação padrão e 3 PM para gerar um pulso de estagnação em uma esfera de 6m em alcance médio. Cada criatura nessa área sob um efeito com duração maior que instantânea deve fazer um teste de Vontade (CD Sab). Se falhar, todos estes efeitos são dissipados. Pré-requisito: Mudança.\n\n• Trevas. Quando usa uma habilidade mágica que possui teste de resistência, você pode gastar 1 PM. Se fizer isso, alvos que falharem na resistência não podem recuperar pontos de vida por 1 rodada. Pré-requisito: Fim.\n\n• Fora. Quando usa uma habilidade mágica com efeito em área, você pode gastar 1 PM. Se fizer isso, você pode excluir da área afetada uma quantidade de alvos igual a sua Sabedoria. Pré-requisito: Morte.\n\n• Eles. Inimigos em alcance curto que você possa perceber sofrem uma penalidade de –2 em testes de ataque e rolagens de dano contra você. Essa penalidade aumenta para –5 se estiverem em alcance médio. Pré-requisito: Conhecimento.\n\n• Movimento. Uma vez por rodada, quando uma criatura em alcance curto vai fazer uma ação de movimento para se deslocar, você pode gastar 2 PM. Se fizer isso, a criatura deve fazer um teste de Fortitude (CD Sab). Se falhar, ela perde a ação de movimento e você recebe uma ação de movimento adicional em seu próximo turno. Pré-requisito: Continuidade.\n\n• Luz. Sempre que rolar o resultado máximo em um dado de cura ou dano de luz, role um dado extra e some ao resultado, repetindo até um limite de dados extras igual ao valor máximo do dado. Pré-requisito: Início."
     },
     {
       "page": 94,
@@ -10558,20 +10558,20 @@
       "group": "Distinção",
       "origin": "Herói Henshin",
       "name": "Pose Complexa",
-      "requirements": "duas poses de combate. Este veículo exclusivo de heróis henshin possui uma engenharia sagrada inexplicável que lhe permite se mover sem a necessidade de uma fonte de tração. Tem formato similar ao de um cavalo, mas com duas rodas colineares que exigem equilíbrio do piloto para se manter sobre ele. Se estiver conduzindo um birrotor henshin, você pode fazer investidas como se estivesse montado. Um birrotor henshin tem tamanho Grande, deslocamento 15m, Defesa 10 (+Des do Condutor), PV iguais à metade dos seus e pode carregar até 2 criaturas Médias ou 40 espaços. Veículo. humanidade é marcada por uma natureza agressiva. Em sua incessante busca por crescimento e satisfação, muitos humanos se dedicam a conquistar, subjugar e, por vezes, destruir tudo em seu caminho. Essa necessidade humana de progresso raramente deixa espaço para a sutileza ou a paz. Contudo, para alguns, violência e agressão são apenas as opções mais fáceis. E, se os humanos fizessem tudo do modo fácil, ainda viveríamos nas cavernas. Existem aqueles que preferem vencer obstáculos com inteligência e criatividade, optando por estratégias que fogem às armas e magias destrutivas. Inspirados pela Deusa da Vida e seus preceitos de não-agressão, buscam formas alternativas de superar desafios e realizar feitos heroicos. Estes são os improvisadores de Lena. O improvisador é um herói que domina todos os aspectos da vida de aventureiro — exceto o combate! Sem jamais empunhar uma arma ou recorrer a violência, encontra soluções inovadoras para qualquer obstáculo; improvisa equipamentos, máquinas e dispositivos variados no calor do momento; aproveita conhecimentos pouco comuns e engana adversários. O improvisador é um mestre das soluções inusitadas. Com uma flecha do elfo, desativa uma armadilha; com um fio da barba do anão, percebe a brisa que indica uma passagem secreta; com um bolinho do hynne, distrai e confunde os monstros em seu encalço. Sua habilidade de resolver problemas com itens comuns é surpreendente. Apesar de estar alinhado com a Deusa da Vida, o improvisador não é necessariamente um devoto. Ele não é impedido de lutar; simplesmente escolhe não fazê-lo, confiando que engenhosidade é mais eficaz que qualquer arma ou feitiço. Sabe ser possível derrotar inimigos sem ferir ou matar; sempre há outra maneira. Se é motivado por bondade, busca obsessiva por criatividade ou simples medo de armas, pouco importa. Apesar de sua busca pelo caminho da não violência, o que mais define o improvisador de Lena é sua vasta gama de conhecimentos. Um misto de cientista, inventor, sabotador, místico, naturalista e outros, o improvisador está longe de ser um especialista — mas sabe o suficiente para ser útil. Ao contrário de aventureiros que carregam muitos itens, o improvisador de Lena vê Arton inteira como sua mochila de equipamentos! Tudo a seu redor tem algum uso: as pétalas daquela flor contêm um componente que simula essência de mana; os besouros desta região andam em círculos quando um relâmpago está para cair; aquele tecido, ao interagir com cera, é capaz de filtrar gases venenosos... Vários deuses parecem abençoar o improvisador. Tanna-Toh aprecia seu conhecimento amplo, Thyatis aprova sua disposição em sempre dar uma segunda chance aos inimigos, Hyninn vê com bons olhos seus truques e artimanhas... Mas talvez, acima de todos, Nimb o proteja de alguma forma, porque tudo parece dar certo para ele! Mesmo lidando com variáveis imprevisíveis (como saber se em uma pétala específica haverá a quantidade certa da substância necessária? Como calcular exatamente o momento em que o raio vai cair?), ele sempre parece acertar. O próprio improvisador não sabe explicar isso: dá de ombros, sorri e diz que talvez aqueles que optem pela criatividade em vez da violência tenham mais sorte. A simplicidade despojada também é uma marca dos improvisadores de Lena. Eles não formam uma ordem. O próprio nome “improvisador” é mais um apelido bem-humorado do que uma honraria. Costumam parecer plebeus, estivadores, artesãos ou até mesmo servos. Curiosamente, até onde se sabe apenas sociedades humanas dão origem a estes aventureiros pacíficos. Talvez isso seja reflexo da bênção de Valkaria: a criatividade de outras raças se manifesta de outras maneiras. Ou talvez, como os próprios improvisadores gostam de dizer, não haja nenhuma limitação. Qualquer um poderia fazer o que ele faz, não é nada especial. Qualquer um sabe, por exemplo, que aquela runa mágica é mais fraca durante o inverno, então basta criar um “inverno” falso para desabilitá-la, certo? Bem, todo mundo sabe que aqueles minerais, quando expostos a sons agudos, soltam flocos que parecem neve. Agora podemos usar esse aspersório e aquele extrato de gelo eterno para esfriar o ambiente. Com um espelho e uma lona, é possível alterar o ângulo dos raios de sol e... Presto, a runa parou de funcionar! Conhecimentos básicos. Curiosidade. Qualquer um saberia fazer isso.",
+      "requirements": "duas poses de combate.",
       "description": "Se acham que uma pose é estapafúrdia, acerte-os com duas! Você pode ativar duas poses de combate ao mesmo tempo."
     },
     {
       "page": 104,
       "group": "Distinção",
-      "origin": "Herói Henshin",
+      "origin": "Improvisador de Lena",
       "name": "Código do Improvisador",
       "description": "O improvisador aprende como usar materiais ao seu redor para improvisar soluções. Você segue o Código da Paz (p. 116). Além disso, uma vez por cena, pode gastar uma ação de movimento para, a partir de itens do ambiente, improvisar uma ferramenta especial que ocupa 1 espaço. Até o fim da cena, você pode gastar essa ferramenta para receber +2 em um teste de perícia ou para reduzir em –1 PM o custo de uma de suas habilidades."
     },
     {
       "page": 104,
       "group": "Distinção",
-      "origin": "Herói Henshin",
+      "origin": "Improvisador de Lena",
       "name": "Gambiarra Mestra",
       "requirements": "treinado em Investigação e Ofício.",
       "description": "Uma pena, dois botões e o resto do jantar de ontem serão o suficiente… Você pode gastar uma ação de movimento e 3 PM para improvisar algum tipo de gambiarra para uma tarefa específica. Escolha uma perícia. Até o fim da cena, você pode usar sua gambiarra para substituir testes da perícia escolhida por testes de Ofício."
@@ -10579,7 +10579,7 @@
     {
       "page": 104,
       "group": "Distinção",
-      "origin": "Herói Henshin",
+      "origin": "Improvisador de Lena",
       "name": "Efeito Cenográfico",
       "requirements": "Poder Improvisado.",
       "description": "Um bom improvisador encontra formas de vencer sem violência. Quando causa dano não letal a uma criatura viva, você pode gastar 2 PM para desferir um golpe cenográfico. A vítima deve fazer um teste de Fortitude (CD Int, +1 por poder da distinção que você possui). Se falhar, ela fica inconsciente (se for um capanga) ou atordoada por 1 rodada (apenas uma vez por cena) se for de outro tipo."
@@ -10587,7 +10587,7 @@
     {
       "page": 104,
       "group": "Distinção",
-      "origin": "Herói Henshin",
+      "origin": "Improvisador de Lena",
       "name": "Habilidade Improvisada",
       "requirements": "Poder Improvisado.",
       "description": "Intrometendo-se nos campos de outros aventureiros, o improvisador adquire uma versatilidade impressionante. Você pode gastar uma ação padrão e 3 PM para improvisar uma forma de executar uma tarefa. Escolha uma habilidade de uma classe (exceto Magias) que não seja a sua. Até o fim da cena, ou até usar este poder novamente, você pode utilizar essa habilidade como um personagem de nível igual ao seu total de poderes da distinção."
@@ -10595,7 +10595,7 @@
     {
       "page": 104,
       "group": "Distinção",
-      "origin": "Herói Henshin",
+      "origin": "Improvisador de Lena",
       "name": "Magia Improvisada",
       "requirements": "treinado em Misticismo, Poder Improvisado.",
       "description": "Usando uma corda, uma luneta e um esquilo desatento, o improvisador cria um aparato mágico útil para a ocasião. Você pode gastar uma ação completa para improvisar uma forma de simular um feito místico. Escolha uma magia de 1º círculo e faça um teste de Inteligência (CD 10, +2 para cada vez que usou este poder no mesmo dia). Se passar, até o fim da cena, você pode lançar a magia escolhida uma única vez, pagando seu custo normal (atributo-chave Inteligência). Esta não é uma habilidade mágica e provém de sua elevada capacidade de improvisação (veja “Magias Simuladas”, em Heróis de Arton, Capítulo 1: Campeões de Arton)."
@@ -10603,7 +10603,7 @@
     {
       "page": 104,
       "group": "Distinção",
-      "origin": "Herói Henshin",
+      "origin": "Improvisador de Lena",
       "name": "Poder Improvisado",
       "requirements": "Gambiarra Mestra.",
       "description": "O improvisador é um indivíduo de muitos talentos, vários dos quais nem ele sabe que possui... Você pode gastar uma ação padrão e 3 PM para pensar em uma solução criativa para um problema a sua frente. Escolha um poder de classe ou geral (exceto poderes concedidos e da Tormenta) cujos pré-requisitos você cumpra. Para efeitos desse poder, considere que seu nível em qualquer classe é igual ao seu total de poderes da distinção. Até o fim da cena, ou até usar este poder novamente, você pode utilizar o poder escolhido."
@@ -10699,14 +10699,14 @@
       "group": "Distinção",
       "origin": "Mestre de Armearia",
       "name": "Profissional Completo",
-      "requirements": "Prata da Casa, Maestria em Perícia (Ofício [armeiro]). • Empunhadura de Segurança (Arma). A arma possui um mecanismo na empunhadura que torna mais difícil removê-la de sua mão. Você recebe +5 nos testes para resistir às manobras desarmar e quebrar contra a arma (cumulativo com outros bônus da arma). • Explosiva (Munição). A munição é detonada com o impacto. Se você acertar um ataque, todas as criaturas adjacentes ao alvo sofrem o dano do ataque (Reflexos CD Int reduz à metade). Pré-requisito: Pólvora de Smokestone. • Fragmentável (Munição). Esta bala se estilhaça ao atingir o alvo, potencialmente causando ferimentos terríveis. Sempre que rolar o resultado máximo em um dado de dano da arma, role um dado extra. • Mira Calibrável (Arma). A arma possui um sistema de mira regulável que permite maior precisão. Quando usa a ação mirar, você recebe +2 em testes de ataque e na margem de ameaça com a arma até o fim do turno. Pré-requisito: Mira Telescópica. • Pólvora de Smokestone (Munição). Uma arma de fogo usando esta munição causa +1 ponto de dano por dado (exceto dados extras). • Tambor (Arma). A arma possui um tambor giratório que armazena 4 munições. Recarregar uma arma com tambor é uma ação completa. Pré-requisito: outra inovação qualquer. • Tanque Flamejante (Arma). A arma tem um compartimento com uma mistura de pedra-de-fumaça e fogo alquímico. Isso muda o tipo de dano para fogo e, quando a arma é disparada, espalha a munição em uma linha de 6m. Para atacar, faça um ataque à distância e compare com a Defesa de cada criatura na área. Recarregar a arma exige uma ação completa, 1 bala e 1 fogo alquímico.",
-      "description": "O mestre de armearia não depende de treinamento para lutar, valendo-se de seu conhecimento e olhar de artesão. Quando ataca com uma arma de fogo que tenha fabricado, você pode substituir testes de Pontaria por testes de Ofício (armeiro), e pode usar Maestria em Perícia nos ataques com ela."
+      "requirements": "Prata da Casa, Maestria em Perícia (Ofício [armeiro]).",
+      "description": "O mestre de armearia não depende de treinamento para lutar, valendo-se de seu conhecimento e olhar de artesão. Quando ataca com uma arma de fogo que tenha fabricado, você pode substituir testes de Pontaria por testes de Ofício (armeiro), e pode usar Maestria em Perícia nos ataques com ela.\n\n• Empunhadura de Segurança (Arma). A arma possui um mecanismo na empunhadura que torna mais difícil removê-la de sua mão. Você recebe +5 nos testes para resistir às manobras desarmar e quebrar contra a arma (cumulativo com outros bônus da arma).\n\n• Explosiva (Munição). A munição é detonada com o impacto. Se você acertar um ataque, todas as criaturas adjacentes ao alvo sofrem o dano do ataque (Reflexos CD Int reduz à metade). Pré-requisito: Pólvora de Smokestone.\n\n• Fragmentável (Munição). Esta bala se estilhaça ao atingir o alvo, potencialmente causando ferimentos terríveis. Sempre que rolar o resultado máximo em um dado de dano da arma, role um dado extra.\n\n• Mira Calibrável (Arma). A arma possui um sistema de mira regulável que permite maior precisão. Quando usa a ação mirar, você recebe +2 em testes de ataque e na margem de ameaça com a arma até o fim do turno. Pré-requisito: Mira Telescópica.\n\n• Pólvora de Smokestone (Munição). Uma arma de fogo usando esta munição causa +1 ponto de dano por dado (exceto dados extras).\n\n• Tambor (Arma). A arma possui um tambor giratório que armazena 4 munições. Recarregar uma arma com tambor é uma ação completa. Pré-requisito: outra inovação qualquer.\n\n• Tanque Flamejante (Arma). A arma tem um compartimento com uma mistura de pedra-de-fumaça e fogo alquímico. Isso muda o tipo de dano para fogo e, quando a arma é disparada, espalha a munição em uma linha de 6m. Para atacar, faça um ataque à distância e compare com a Defesa de cada criatura na área. Recarregar a arma exige uma ação completa, 1 bala e 1 fogo alquímico."
     },
     {
       "page": 114,
       "group": "Distinção",
       "origin": "Numeromante",
-      "name": "Matemágica para iniciantes",
+      "name": "Matemágica para Iniciantes",
       "description": "Um numeromante enxerga a magia escondida nos números. Sempre que você lançar uma magia com um custo em PM igual a um quadrado perfeito (1, 4, 9, 16, 25, 36 etc.), o custo de sua próxima magia lançada até o fim da cena diminui em –1 PM."
     },
     {
@@ -10871,7 +10871,7 @@
       "group": "Distinção",
       "origin": "Sombra de Tenebra",
       "name": "Clone Sombrio",
-      "requirements": "treinado em Misticismo, Miragem das Sombras.",
+      "requirements": "treinado em Misticismo, Miragem de Sombras.",
       "description": "No gelado abraço da escuridão, encontramos aliados. Você pode gastar uma ação padrão e 3 PM para criar um clone de sombras em um espaço desocupado em alcance curto. Ele é uma criatura com características iguais às suas, mas tem Evasão, é imune a efeitos mentais e tem 1 PV. No início dos seus turnos, ele pode usar a ação movimentar-se uma vez. Uma vez por rodada, você pode gastar uma ação de movimento para fazer o clone causar, em uma criatura adjacente, 1d6 pontos de dano de frio por poder da distinção que você possui, ou executar uma manobra de combate. Para cada dois outros poderes da distinção que possui, você pode pagar +3 PM para invocar um clone adicional."
     },
     {
@@ -10981,8 +10981,8 @@
       "group": "Distinção",
       "origin": "Sumo-Sacerdote",
       "name": "Bênção do Patrono",
-      "requirements": "Além disso, pode gastar uma ação de movimento para trocar um de seus poderes concedidos por outro. Para cada outro poder da distinção, você recebe um novo poder concedido. Este poder afeta apenas poderes recebidos por sua devoção. Pré-requisito: Proteção Divina.",
-      "description": "Os deuses olham por seus principais mensageiros. Você recebe um poder concedido de seu deus, desde que cumpra seus"
+      "requirements": "Proteção Divina.",
+      "description": "Os deuses olham por seus principais mensageiros. Você recebe um poder concedido de seu deus, desde que cumpra seus pré-requisitos. Além disso, pode gastar uma ação de movimento para trocar um de seus poderes concedidos por outro. Para cada outro poder da distinção, você recebe um novo poder concedido. Este poder afeta apenas poderes recebidos por sua devoção."
     },
     {
       "page": 129,

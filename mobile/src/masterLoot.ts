@@ -253,7 +253,7 @@ function upgradeAllowed(item: Entry, rule: Upgrade, names: string[]) {
   if (rule.name === 'Magnífica') return !names.includes('Energética');
   if (rule.name === 'Arremesso') return purpose === 'Corpo a corpo';
   if (rule.name === 'Crescente') return purpose === 'Corpo a corpo';
-  if (rule.name === 'Mira telescópica') return purpose === 'À distância' &&
+  if (rule.name === 'Mira telescópica') return category === 'Arma' && purpose === 'À distância' &&
     !/funda|azagaia|bumerangue|chakram|shuriken|arremesso/i.test(name);
   if (rule.name === 'Delicada') return armor && heavy && !names.includes('Reforçada');
   if (rule.name === 'Reforçada') return !names.includes('Delicada');
@@ -415,6 +415,15 @@ export function inventoryUpgradePool(mode: MasterItemMode, item: Entry): Upgrade
   const clothing = category === 'Vestuário';
   const modifiesSkill = /perícia|acrobacia|adestramento|atuação|atletismo|cavalgar|conhecimento|cura|diplomacia|engan[aç]|fortitude|furtividade|guerra|iniciativa|intimidação|intuição|investigação|jogatina|ladinagem|misticismo|nobreza|ofício|percepção|pilotagem|reflexos|religião|sobrevivência|vontade/i
     .test(description ?? '');
+  if (category === 'Munição') {
+    const projectile = normalize(name);
+    const damageType = item.fields.damageType ||
+      (/^(pedras?|bolas? de ferro|flechas? de caca)\b/.test(projectile) ? 'Impacto' : 'Perfuração');
+    const asWeapon = { ...item, fields: { ...item.fields, category: 'Arma', purpose: 'À distância', damageType, proficiency: '' } };
+    const weaponRules = inventoryUpgradePool(mode, asWeapon).filter(rule =>
+      !['Mira telescópica', 'Conduíte'].includes(rule.name));
+    return mode === 'superior' ? [...weaponRules, ...supplementImprovements(item, modifiesSkill)] : weaponRules;
+  }
   if (mode === 'magic') {
     if (weapon || armor || shield) return [
       ...(weapon ? weaponEnchants : armorEnchants).map(rule => ({ ...rule, source: basic + ' · pp. 334–339' })),
@@ -426,12 +435,11 @@ export function inventoryUpgradePool(mode: MasterItemMode, item: Entry): Upgrade
       rule.name === 'Compacto' || rule.name === 'Prontidão' || (rule.name === 'Ajudante' ? tool && modifiesSkill : clothing));
   }
   const supplemental = supplementImprovements(item, modifiesSkill);
-  if (category === 'Munição') return supplemental;
   if (!superiorTypes.includes(category)) return [];
   const materialIndex = weapon ? 0 : shield ? 3 : focus ? 4 : heavy ? 2 : 1;
   const materialGroup = weapon ? 0 : focus ? 2 : 1;
   const specialMaterials: Upgrade[] = weapon || armor || shield || focus ? materials.filter(material => material.prices[materialIndex] >= 0 &&
-    (material.name !== 'Madeira Tollon' || focus || (weapon && /^(arco|bordão|clava|lança|pique|tacape)\b/i.test(name)) ||
+    (material.name !== 'Madeira Tollon' || focus || (weapon && /^(arco|bordão|clava|lança|pique|tacape|flechas?|virotes?|dardos?)\b/i.test(name)) ||
       (shield && /escudo leve/i.test(name)))).map(material => ({
         name: 'Material especial · ' + material.name,
         surcharge: material.prices[materialIndex],

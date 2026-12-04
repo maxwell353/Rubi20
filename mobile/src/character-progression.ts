@@ -1,6 +1,6 @@
 import { abilityCatalog } from './abilityCatalog';
 import { referenceAbilityCost } from './abilityCost';
-import { classSpellChoices, learnedClassSpell } from './class-spells';
+import { classMagicType, classSpellChoices, learnedClassSpell } from './class-spells';
 import type { ClassSpellSlot } from './class-spells';
 import { classProgression } from './class-details';
 import { classTraining } from './class-training';
@@ -9,6 +9,9 @@ import { classPowers } from './class-powers';
 import { clericalChannels, fradeGifts } from './frade';
 import { devotionAlternative, needsDevotion, pantheon } from './devotion-rules';
 import { deityEligible } from './deity-eligibility';
+import { distinctionRequirements } from './distinction-requirements';
+import { akzathRestriction, distinctionMarks, distinctionMinLevel, distinctionPowerOptions, distinctionsById } from './distinctions';
+import type { DistinctionAdmission } from './distinctions';
 import { deityDetails } from './deity-details';
 import type { Channel } from './frade';
 import { characterOptions, classVariants, deityGroups } from './character-options';
@@ -52,7 +55,7 @@ export function classSummary(first?: string, levels?: string[]) {
 }
 
 type ProgressionChoice = PowerChoice & { powerName?: string };
-export type ProgressionSlot = PowerSlot & { chosen?: ProgressionChoice; unavailable: Record<string, string> };
+export type ProgressionSlot = PowerSlot & { chosen?: ProgressionChoice; unavailable: Record<string, string>; manual: Record<string, string[]> };
 type ProgressionRow = {
   level: number;
   name?: string;
@@ -108,7 +111,7 @@ export function expandPower(choice: PowerChoice): ProgressionChoice[] {
 }
 
 type ClassChoice = { label: string; options: ProgressionChoice[] };
-const classLevelChoices = (name: string, level: number, summary: string): ClassChoice[] => {
+const classLevelChoices = (name: string, level: number, summary: string, distinctionPowers: PowerChoice[]): ClassChoice[] => {
   if (level === 1 && name === 'Arcanista') return [{ label: 'Caminho do Arcanista', options: paths.map(([path, description]) =>
     choiceFromEntry({ id: `class-path:${path}`, fields: {
       name: path, description, category: 'Habilidade de classe', type: 'Classe', group: name,
@@ -117,10 +120,10 @@ const classLevelChoices = (name: string, level: number, summary: string): ClassC
     const source = level === 7 ? [...powerLists.Vassalo, ...powerLists.Guerreiro] :
       level === 9 ? [...powerLists.Guerreiro, ...powerLists.Nobre] : powerLists.Vassalo;
     return [{ label: level === 9 ? 'Caminho do Soldado ou Governante' : 'Poder do Vassalo',
-      options: [...source, ...(level === 12 ? generalPowers : [])].flatMap(expandPower) }];
+      options: [...source, ...(level === 12 ? [...generalPowers, ...distinctionPowers] : [])].flatMap(expandPower) }];
   }
   if (!/\bpoder de /i.test(summary)) return [];
-  return [{ label: 'Poder de classe ou geral', options: [...powerLists[name], ...generalPowers].flatMap(expandPower) }];
+  return [{ label: 'Poder de classe ou geral', options: [...powerLists[name], ...generalPowers, ...distinctionPowers].flatMap(expandPower) }];
 };
 
 export function applyChoice(context: PowerContext, choice: PowerChoice) {
@@ -144,11 +147,15 @@ export function applyChoice(context: PowerContext, choice: PowerChoice) {
 function levelFeatures(context: PowerContext, name: string, classLevel: number, summary: string): Entry[] {
   context.classLevels[powerKey(name)] = classLevel;
   context.classLevels[powerKey(baseClass(name))] = classLevel;
-  for (const match of summary.matchAll(/magias \((\d+)[º°] círculo\)/gi)) {
-    context.circle = Math.max(context.circle, Number(match[1]));
-  }
   const features = classFeatures[name].filter(feature => feature.level === classLevel);
-  if (features.some(feature => feature.name === 'Magias')) context.circle = Math.max(context.circle, 1);
+  const circle = Math.max(Number(features.some(feature => feature.name === 'Magias')),
+    ...[...summary.matchAll(/magias \((\d+)[º°] círculo\)/gi)].map(match => Number(match[1])));
+  context.circle = Math.max(context.circle, circle);
+  const type = classMagicType(name);
+  if (type && circle) {
+    const circlesByType = context.circlesByType ??= {};
+    circlesByType[type] = Math.max(circlesByType[type] ?? 0, circle);
+  }
   return features.map(feature => {
     context.known.add(powerKey(feature.name));
     return {
@@ -165,15 +172,19 @@ export function addInitialClass(context: PowerContext, name: string) {
 
 export function buildProgression(start: string, classes: Record<number, string>, level: number, context: PowerContext,
   selections: Record<string, string>, initialChoices: PowerChoice[] = [], trainingSpecialties: Record<string, string> = {},
-  creationBonuses: PowerSlot[] = [], resume?: { names: string[]; abilities: Entry[]; spells: Entry[]; patron?: string; path?: string }) {
+  creationBonuses: PowerSlot[] = [], resume?: { names: string[]; abilities: Entry[]; spells: Entry[]; patron?: string; path?: string },
+  admission?: DistinctionAdmission, confirmedRequirements: Record<string, string> = {}) {
   const rows: ProgressionRow[] = [];
   const chosen: ProgressionChoice[] = [];
   const pickedNames = new Set(initialChoices.map(choice => powerKey(choice.name)));
+  const acquiredSpells = [...(resume?.spells ?? []), ...initialChoices.flatMap(choice => choice.spell ? [choice.spell] : [])];
   const learnedSpells = new Set(initialChoices.flatMap(choice => choice.spell ? [powerKey(choice.spell.fields.name)] : []));
   let divinePowers = initialChoices.filter(choice => choice.ability?.fields.type === 'Concedido').length;
   const attributePowers = new Set(initialChoices.flatMap(choice =>
     choice.attributeIncrease ? [`${choice.attributeIncrease}:1`] : []));
   const names = [...(resume?.names ?? [])];
+  const marks = distinctionMarks(resume?.abilities ?? []);
+  const acquiredEntries = [...(resume?.abilities ?? []), ...initialChoices.flatMap(choice => choice.ability ? [choice.ability] : [])];
   let priorComplete = true;
   let lineage: string | undefined;
   let patron: string | undefined;
@@ -195,7 +206,7 @@ export function buildProgression(start: string, classes: Record<number, string>,
     for (const name of names) {
       const count = (counts.get(name) ?? 0) + 1;
       counts.set(name, count);
-      levelFeatures(context, name, count, classProgression[name][count - 1]);
+      acquiredEntries.push(...levelFeatures(context, name, count, classProgression[name][count - 1]));
     }
     for (const entry of previous) {
       const increase = attributes.find(attribute =>
@@ -229,7 +240,17 @@ export function buildProgression(start: string, classes: Record<number, string>,
     const classLevel = names.filter(selected => selected === name).length;
     const summary = classProgression[name][classLevel - 1];
     const features = levelFeatures(context, name, classLevel, summary);
-    const choices: ClassSpellSlot[] = classLevelChoices(name, classLevel, summary);
+    const distinctionPowers = [...marks].flatMap(([id, admitted]) => admitted < current
+      ? (distinctionsById.get(id)?.powers ?? []).flatMap(distinctionPowerOptions).map(choiceFromEntry) : []);
+    const choices: ClassSpellSlot[] = classLevelChoices(name, classLevel, summary, distinctionPowers);
+    const distinction = !marks.size && current >= distinctionMinLevel && admission?.level === current
+      ? distinctionsById.get(admission.id) : undefined;
+    if (distinction) {
+      marks.set(distinction.id, current);
+      features.push(distinction.mark);
+      context.known.add(powerKey(distinction.mark.fields.name));
+    }
+    acquiredEntries.push(...features);
     const addDevotionBenefits = () => {
       if (current > 1) choices.push(...deityPowerSlots(context.deity, name).slice(divinePowers));
       if (!['Clérigo', 'Frade'].includes(name)) return;
@@ -341,23 +362,38 @@ export function buildProgression(start: string, classes: Record<number, string>,
           return lineageUpgrade(option, name === 'Arcanista' ? lineage : undefined);
         });
       const unavailable: Record<string, string> = {};
+      const manual: Record<string, string[]> = {};
       for (const option of options) {
-        const repeatable = /(?:pode|podem) escolher (?:este|esse) poder (?:quantas vezes|varias vezes|mais de uma vez)/.test(powerKey(option.description));
+        const distinctionPower = option.ability?.fields.distinctionPower ? option.ability : undefined;
+        const description = powerKey(option.description);
+        const repeatable = /(?:pode|podem) escolher (?:este|esse) poder (?:quantas vezes|varias vezes|mais de uma vez)/.test(description);
         const attributeKey = `${option.attributeIncrease}:${patamar(current)}`;
-        const unmet = unmetPowerRequirements(option.requirements, option.lineageGift ?
+        const checks = distinctionPower && distinctionRequirements(distinctionPower, requirementContext, acquiredEntries, acquiredSpells, arcanePath);
+        const unmet = checks ? checks.unmet : unmetPowerRequirements(option.requirements, option.lineageGift ?
           { ...requirementContext, deity: patron } : requirementContext);
+        if (checks?.manual.length) manual[option.id] = checks.manual;
+        const alreadyPicked = distinctionPower && acquiredEntries.some(entry =>
+          entry.fields.distinctionPower === distinctionPower.fields.distinctionPower && entry.fields.name === option.name);
+        const restriction = distinctionPower && akzathRestriction(distinctionPower, acquiredEntries);
         if (option.attributeIncrease && attributePowers.has(attributeKey)) unavailable[option.id] = 'Este atributo já foi aumentado neste patamar.';
-        else if (!option.attributeIncrease && !option.training && !option.skillBonus && !option.spell && !option.school && !repeatable &&
+        else if (!repeatable && alreadyPicked) unavailable[option.id] = 'Poder já recebido.';
+        else if (restriction) unavailable[option.id] = restriction;
+        else if (!distinctionPower && !option.attributeIncrease && !option.training && !option.skillBonus && !option.spell && !option.school && !repeatable &&
           (pickedNames.has(powerKey(option.name)) || context.known.has(powerKey(option.name)))) unavailable[option.id] = 'Poder já recebido.';
         else if (option.training && !option.lineage && context.trained.has(option.training)) unavailable[option.id] = 'Perícia já treinada.';
         else if (option.proficiency && context.proficiency.has(option.proficiency)) unavailable[option.id] = 'Proficiência já recebida.';
         else if (unmet.length) unavailable[option.id] = `Pré-requisitos pendentes: ${unmet.join(', ')}`;
       }
-      const selected = options.find(option => option.id === selections[id] && !unavailable[option.id]);
+      const selected = options.find(option => option.id === selections[id] && !unavailable[option.id] &&
+        (!manual[option.id] || confirmedRequirements[id] === option.id));
       const picked = selected ? withTrainingSpecialty(selected, trainingSpecialties[id]) : undefined;
       if (picked) {
         chosen.push(picked);
-        if (picked.spell) learnedSpells.add(powerKey(picked.spell.fields.name));
+        if (picked.ability) acquiredEntries.push(picked.ability);
+        if (picked.spell) {
+          learnedSpells.add(powerKey(picked.spell.fields.name));
+          acquiredSpells.push(picked.spell);
+        }
         if (picked.devotion) {
           context.deity = picked.devotion;
           addDevotionBenefits();
@@ -415,7 +451,7 @@ export function buildProgression(start: string, classes: Record<number, string>,
           addSuperiorSpells();
         }
       }
-      slots.push({ ...slot, id, options, chosen: picked, unavailable });
+      slots.push({ ...slot, id, options, chosen: picked, unavailable, manual });
     }
     priorComplete = slots.every(slot => !!slot.chosen || ((isTrainingBenefitSlot(slot.id) || slot.id.includes(':teologia:')) && slot.options.length === 0));
     rows.push({ level: current, name, classLevel, summary, features, slots, complete: priorComplete });

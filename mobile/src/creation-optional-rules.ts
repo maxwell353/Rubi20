@@ -1,7 +1,7 @@
 import type { Entry } from './sheet';
 import type { Skill } from './skills';
 
-type Complication = { name: string; description: string; className?: string; path?: string; oath?: boolean };
+type Complication = { name: string; description: string; className?: string; path?: string; oath?: boolean; age?: boolean };
 const general: [string, string, boolean?][] = [
   ['Amaldiçoado', 'No início de cena com risco, role 1d6. Em 1, não pode gastar PM até o fim da cena.'],
   ['Apetitoso', 'Animais e monstros recebem +5 em ataques e dano contra você.'],
@@ -60,9 +60,32 @@ const classSpecific: [string, string, string, string?, boolean?][] = [
   ['Nobre', 'Mimado', 'Na primeira falha em perícia na cena, perde 1 PM por patamar. Se não tiver PM, fica frustrado por uma rodada.'],
   ['Paladino', 'Certinho', 'Viola o Código do Herói se um aliado o desrespeitar, a menos que ele disfarce com Enganação ou Furtividade contra o maior valor entre sua Percepção e Intuição.'],
 ];
+const ageComplications: [string, string][] = [
+  ['Abatido', 'Você perde 2 PV por nível de personagem.'],
+  ['Catarata', 'Você sofre –5 em Percepção e Pontaria.'],
+  ['Dedos Trêmulos', 'Você sofre –2 em Luta e Pontaria. Sempre que usa um item empunhado, role 1d4. Em 1, derruba o item.'],
+  ['Definhamento', 'Você sofre –5 em Fortitude e nos testes de manobras de combate.'],
+  ['Desatento', 'Na primeira rodada de cada cena de ação, role um dado. Se o resultado for ímpar, você fica surpreendido mesmo que tenha um efeito que evite isso.'],
+  ['Devagar, Jovem!', 'Seu deslocamento diminui em 3 m. Você perde a capacidade de correr e fazer investidas.'],
+  ['Gota', 'Cada teste de Destreza ou de uma perícia baseada nesse atributo faz você perder 1d6 PV, recuperáveis apenas com descanso.'],
+  ['Juntas Duras', 'Você sofre –5 em Acrobacia e Reflexos.'],
+  ['Melancólico', 'Você perde 1 PM por nível de personagem.'],
+  ['Memórias Tristes', 'Ao rolar um 1 natural em qualquer teste, você fica pasmo por uma rodada e frustrado até o fim do dia. A frustração é cumulativa.'],
+  ['No Meu Tempo...', 'Você sofre –5 em Intuição e Vontade.'],
+  ['Pulmão Ruim', 'Ao correr ou prender a respiração, você faz testes de Fortitude para evitar ficar fatigado já na primeira rodada. Uma investida o deixa fatigado até o fim da cena.'],
+  ['Rabugento', 'Você sofre –5 em testes de Carisma e de perícias baseadas em Carisma, exceto Intimidação.'],
+  ['Recurvado', 'Conte como uma categoria de tamanho menor para alcance natural, modificadores de manobras e armas que pode empunhar. Preserve seu tamanho para espaço ocupado, Furtividade e dano de armas naturais.'],
+  ['Sono Ruim', 'Seu descanso recupera PV e PM como uma categoria pior. Se já for ruim, recupere só 1 PV e 1 PM. Se já recuperaria apenas 1 PV e 1 PM, não recupere nada.'],
+  ['Teimoso', 'Ao falhar em um teste de atributo ou perícia que possa repetir, você deve tentar pelo menos mais uma vez, mesmo que seja prejudicial.'],
+  ['Tosse', 'No início de cada rodada de uma cena de ação, role 1d6. Em 1, fica atordoado por uma rodada. Em cenas de interpretação, role 1d6 a cada teste de perícia de Carisma. Em 1, sofre –5 no teste.'],
+  ['Turrão', 'Você não soma metade do nível em perícias nas quais não é treinado.'],
+  ['Velha Ferida', 'Ao sofrer um crítico, aumente o multiplicador de dano em +1 e fique fraco, mesmo com imunidade. A condição é cumulativa.'],
+];
+
 export const complications: Complication[] = [
   ...general.map(([name, description, oath]) => ({ name, description, oath })),
   ...classSpecific.map(([className, name, description, path, oath]) => ({ name, description, className, path, oath })),
+  ...ageComplications.map(([name, description]) => ({ name, description, age: true })),
 ];
 
 type GroupRole = { name: string; description: string; skill?: Skill };
@@ -80,7 +103,8 @@ export const groupRoles: GroupRole[] = [
 
 export function optionalRuleEntry(name: string, type: 'Complicação' | 'Papel de grupo', description: string): Entry {
   return { id: `optional:${type}:${name}`, fields: { name, type, category: type, description,
-    source: type === 'Complicação' ? 'Heróis de Arton · pp. 282–287' : 'Heróis de Arton · pp. 294–295' } };
+    source: type === 'Papel de grupo' ? 'Heróis de Arton · pp. 294–295' :
+      ageComplications.some(([ageName]) => ageName === name) ? 'Heróis de Arton · pp. 290–291' : 'Heróis de Arton · pp. 282–287' } };
 }
 
 export function complicationSkillModifiers(complication?: string): Partial<Record<Skill, number>> {

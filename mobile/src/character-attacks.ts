@@ -1,5 +1,5 @@
 import { inventoryCatalog, inventoryReference } from './inventoryCatalog';
-import { appliedInventoryUpgrades } from './inventory-upgrades';
+import { appliedInventoryUpgrades, applyInventoryUpgrades, editableInventoryItem } from './inventory-upgrades';
 import { powerKey } from './power-requirements';
 import { partnerRanks } from './partners';
 import { attackTest, criticalDamage, criticalProfile } from './sheet';
@@ -44,15 +44,40 @@ function weaponPartnerBonuses(partners: Entry[], ranged: boolean) {
   return { attack, attackSource, damage };
 }
 
-export type WeaponAttackAdjustments = { attack?: string; damage?: string; partnerId?: string; magicalFencing?: boolean };
+function itemBaseName(item: Entry) {
+  const reference = inventoryReference(item);
+  return powerKey(reference?.fields.baseItemName || reference?.fields.name || editableInventoryItem(item).fields.name);
+}
+
+export function compatibleWeaponAmmunition(weapon: Entry, inventory: Entry[]) {
+  const name = itemBaseName(weapon);
+  const patterns: [RegExp, RegExp][] = [
+    [/^arco\b/, /^flechas?\b/],
+    [/^(besta|balestra)\b/, /^virotes?\b/],
+    [/^(funda|tai-tai)\b/, /^pedras?\b/],
+    [/^zarabatana\b/, /^dardos?\b/],
+    [/^canhao portatil\b/, /^bolas? de ferro\b/],
+    [/^(pistola|mosquete|traque|arcabuz|bacamarte|garrucha)\b/, /^balas?\b/],
+  ];
+  const ammoPattern = patterns.find(([pattern]) => pattern.test(name))?.[1];
+  return ammoPattern ? inventory.filter(item => item.fields.category === 'Munição' &&
+    (!item.fields.quantity || Number(item.fields.quantity) > 0) && ammoPattern.test(itemBaseName(item))) : [];
+}
+
+export type WeaponAttackAdjustments = { attack?: string; damage?: string; partnerId?: string; magicalFencing?: boolean; ammunitionId?: string; upgradeSource?: 'weapon' | 'ammunition' };
 
 export function equippedWeaponAttack(weapon: Entry, profile: SkillProfile, training: Partial<Record<Skill, SkillValue>>,
   proficiencies: ReadonlySet<string>, abilities: Entry[], partners: Entry[] = [], adjustments: WeaponAttackAdjustments = {},
-  inspiration = 0) {
+  inspiration = 0, ammunition?: Entry) {
   const reference = inventoryReference(weapon);
   const base = weaponBases.get(powerKey(reference?.fields.baseItemName ?? ''));
-  const fields = { ...base, ...weapon.fields };
-  const name = powerKey(reference?.fields.baseItemName || reference?.fields.name || weapon.fields.name);
+  const ammo = ammunition && compatibleWeaponAmmunition(weapon, [ammunition])[0];
+  const ammoUpgrades = ammo ? appliedInventoryUpgrades(ammo) : [];
+  const useAmmoUpgrades = ammoUpgrades.length > 0 && adjustments.upgradeSource !== 'weapon';
+  const weaponBase = editableInventoryItem(weapon);
+  const active = useAmmoUpgrades ? applyInventoryUpgrades({ ...weaponBase, fields: { ...base, ...weaponBase.fields } }, ammoUpgrades) : weapon;
+  const fields = { ...base, ...active.fields };
+  const name = itemBaseName(weapon);
   const ranged = fields.purpose === 'À distância';
   const thrown = ranged && /^(azagaia|bumerangue|chakram|shuriken|dardo|bola|rede)\b/.test(name);
   const standardSkill = skills.find(value => powerKey(value) === powerKey(fields.skill ?? '')) ?? (ranged ? 'Pontaria' : 'Luta');
@@ -73,6 +98,8 @@ export function equippedWeaponAttack(weapon: Entry, profile: SkillProfile, train
   const proficiency = powerKey(fields.proficiency ?? '');
   const required = proficiencyGroups[proficiency] ?? (proficiency === 'exotica' ? name : '');
   const proficient = !required || proficiencies.has(required);
+  const ammoName = ammo ? itemBaseName(ammo) : '';
+  const ammunitionPenalty = Number(/^(flechas|virotes) pesad[ao]s/.test(ammoName)) * 2;
   const itemBonus = Number(fields.bonus) || 0;
   const partner = weaponPartnerBonuses(partners, ranged);
   const manualAttack = (adjustments.attack ?? '').trim();
@@ -81,7 +108,7 @@ export function equippedWeaponAttack(weapon: Entry, profile: SkillProfile, train
   const diceAdjustment = /^[+-]?(\d{0,2})d(\d{1,4})$/i.exec(manualDamage);
   const validDamageAdjustment = !manualDamage || /^[+-]?\d{1,4}$/.test(manualDamage) ||
     !!diceAdjustment && Number(diceAdjustment[1] || 1) > 0 && Number(diceAdjustment[2]) >= 2 && Number(diceAdjustment[2]) <= 1000;
-  const bonus = skillResult.total + itemBonus + partner.attack + inspiration - (proficient ? 0 : 5);
+  const bonus = skillResult.total + itemBonus + partner.attack + inspiration - ammunitionPenalty - (proficient ? 0 : 5);
   const manualAttackBonus = validAttackAdjustment ? Number(manualAttack) : 0;
   const baseDamage = fields.damage?.replace(/\s+/g, '') ?? '';
   const validDamage = /^[+-]?(?:\d*d\d+|\d+)(?:[+-](?:\d*d\d+|\d+))*$/i.test(baseDamage);
@@ -93,17 +120,17 @@ export function equippedWeaponAttack(weapon: Entry, profile: SkillProfile, train
   }).join('');
   const stats = criticalProfile(fields.critical);
   const addAttribute = attribute ? signed(attribute) : '';
-  const upgrades = appliedInventoryUpgrades(weapon);
+  const upgrades = appliedInventoryUpgrades(active);
   const criticalBonus = upgrades.some(upgrade => upgrade.name === 'Dilacerante' || upgrade.name === 'Lancinante') ? '+10' : '';
   const partnerDice = partner.damage.find(option => option.id === adjustments.partnerId)?.dice;
   const extraDamage = extras + (partnerDice ? '+' + partnerDice : '') +
     (validDamageAdjustment && manualDamage ? (/^[+-]/.test(manualDamage) ? '' : '+') + manualDamage : '');
   return {
     ...stats, skill, proficient, itemBonus, partner, canUseMagicalFencing, validAttackAdjustment, validDamageAdjustment,
-    blockedBy, conditionPenalty: skillResult.condition, manualAttackBonus,
+    blockedBy, conditionPenalty: skillResult.condition, manualAttackBonus, useAmmoUpgrades, ammunitionPenalty,
     test: skillResult.available && validAttackAdjustment && !blockedBy ? attackTest(String(bonus)) : '',
     damage: validDamage && validDamageAdjustment ? baseDamage + addAttribute + extraDamage : '',
     critical: validDamage && validDamageAdjustment ? criticalDamage(baseDamage, stats.multiplier) + addAttribute + extraDamage + criticalBonus : '',
-    damageTypes: [fields.damageType, fields.upgradeDamageExtra].filter(Boolean).join(' · '),
+    damageTypes: [/^flechas? de caca/.test(ammoName) && fields.damageType !== 'Essência' ? 'Impacto não letal' : fields.damageType, fields.upgradeDamageExtra].filter(Boolean).join(' · '),
   };
 }

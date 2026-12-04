@@ -12,6 +12,8 @@ export type SkillProfile = {
   equipment?: Partial<Record<Attribute | Skill, number>>;
   equipmentArmorPenalties?: Partial<Record<Skill, number>>;
   conditionEffects?: ConditionEffects;
+  ageComplications?: ReadonlySet<string>;
+  nimbDevotee?: boolean;
   armor: number;
   shield: number;
   unproficientArmor?: number;
@@ -32,6 +34,7 @@ const definitions = {
 } as const;
 export type Skill = keyof typeof definitions;
 export const skills = Object.keys(definitions) as Skill[];
+export const skillBaseAttribute = (skill: Skill): Attribute => definitions[skill];
 const requiresTraining = new Set<Skill>([
   'Adestramento', 'Atuação', 'Conhecimento', 'Guerra', 'Jogatina', 'Ladinagem', 'Misticismo', 'Nobreza', 'Ofício', 'Ofício 2', 'Pilotagem', 'Religião',
 ]);
@@ -67,12 +70,21 @@ export const effectiveAttribute = (profile: SkillProfile, attribute: Attribute) 
   profile.attributes[attribute] + (profile.equipment?.[attribute] ?? 0);
 
 export function skillTotal(skill: Skill, value: SkillValue | undefined, profile: SkillProfile, swimming = false, attack?: 'melee' | 'ranged') {
-  const attribute = value?.attribute ?? definitions[skill];
+  const attribute = value?.attribute ?? skillBaseAttribute(skill);
   const baseAttributeValue = value?.overrides?.attributeValue ?? profile.attributes[attribute];
   const attributeValue = baseAttributeValue + (profile.equipment?.[attribute] ?? 0);
   const conditionBlocked = skill === 'Reflexos' && !!profile.conditionEffects?.has('Indefeso');
   const available = !conditionBlocked && (!requiresTraining.has(skill) || !!value?.trained);
-  const half = value?.overrides?.half ?? Math.floor(profile.level / 2);
+  const age = profile.ageComplications;
+  const devotionPenalty = profile.nimbDevotee && attribute === 'Car' ? 5 : 0;
+  const half = value?.overrides?.half ?? (age?.has('Turrão') && !value?.trained ? 0 : Math.floor(profile.level / 2));
+  const agePenalty =
+    (age?.has('Catarata') && (skill === 'Percepção' || skill === 'Pontaria') ? 5 : 0) +
+    (age?.has('Dedos Trêmulos') && (skill === 'Luta' || skill === 'Pontaria') ? 2 : 0) +
+    (age?.has('Definhamento') && skill === 'Fortitude' ? 5 : 0) +
+    (age?.has('Juntas Duras') && (skill === 'Acrobacia' || skill === 'Reflexos') ? 5 : 0) +
+    (age?.has('No Meu Tempo...') && (skill === 'Intuição' || skill === 'Vontade') ? 5 : 0) +
+    (age?.has('Rabugento') && attribute === 'Car' && skill !== 'Intimidação' ? 5 : 0);
   const training = value?.overrides?.training ?? (value?.trained ? (profile.level >= 15 ? 6 : profile.level >= 7 ? 4 : 2) : 0);
   const appliesArmor = armorSkills.has(skill) || (skill === 'Atletismo' && swimming);
   const armor = appliesArmor
@@ -84,6 +96,6 @@ export function skillTotal(skill: Skill, value: SkillValue | undefined, profile:
   // The old editor stored a total. At the default profile only the training bonus needs to be subtracted.
   const other = value?.overrides?.other ?? value?.other ?? (value?.bonus === undefined ? 0 : Number(value.bonus) - (value.trained ? 2 : 0));
   const equipment = profile.equipment?.[skill] ?? 0;
-  return { available, conditionBlocked, attribute, baseAttributeValue, attributeValue, half, training, armor, size, other, equipment, condition,
-    total: available ? half + attributeValue + training + other + size + equipment - armor - condition : 0 };
+  return { available, conditionBlocked, attribute, baseAttributeValue, attributeValue, half, training, armor, size, other, equipment, condition, agePenalty, devotionPenalty,
+    total: available ? half + attributeValue + training + other + size + equipment - armor - condition - agePenalty - devotionPenalty : 0 };
 }

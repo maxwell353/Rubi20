@@ -14,6 +14,7 @@ export type PowerContext = {
   known: Set<string>;
   proficiency: Set<string>;
   circle: number;
+  circlesByType?: Partial<Record<'Arcana' | 'Divina', number>>;
   tormenta: number;
   deity?: string;
   race?: string;

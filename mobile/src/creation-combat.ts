@@ -48,6 +48,7 @@ export function creationCombat(classes: string[], attributes: SkillProfile['attr
   if (has(randomDuendeAbility)) mp += 2;
   if (has('Advogado')) mp++;
   if (has('Marcado pelo Passado')) mp -= level;
+  if (has('Melancólico')) mp -= level;
   if (has('Combalido')) hp = Math.max(1, hp - level);
   if (superior('Rubra')) mp += 4 * (powers.filter(power => power.fields.type === 'Tormenta').length + 2 +
     (has('Deformidade') || has('Disforme') ? 2 : 0));
@@ -106,6 +107,7 @@ export function creationCombat(classes: string[], attributes: SkillProfile['attr
     has('Estilo de Uma Arma')) bonus('Estilo de Uma Arma', 2);
   if (heavy && has('Encouraçado')) bonus('Encouraçado', 2 + 2 * powers.filter(power =>
     /\bencouracado\b/.test(powerKey(power.fields.requirements ?? ''))).length);
+  if (has('Abatido')) hp = Math.max(1, hp - 2 * level);
   const defense = defenseParts.reduce((sum, part) => sum + part.value, 0);
   return { hp: { max: hp, current: hp }, mp: { max: Math.max(0, mp), current: Math.max(0, mp) }, defense, defenseParts, speed: '' };
 }

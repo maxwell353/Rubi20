@@ -13,6 +13,8 @@ const casters: Record<string, Caster> = {
   Bardo: bard, Magimarcialista: bard, Druida: druid, Ermitão: druid,
 };
 
+export const classMagicType = (name: string): Caster['type'] | undefined => casters[name]?.type;
+
 export type ClassSpellSlot = { id?: string; label: string; options: PowerChoice[] | (() => PowerChoice[]) };
 
 // Resumos do Livro Básico (Jogo do Ano), p. 172.

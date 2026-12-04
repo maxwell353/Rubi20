@@ -66,6 +66,7 @@ function automaticSpeed(race: string | undefined, selection: RaceSelection | und
   if (origin === 'Mensageiro') meters += 3;
   if (hasAny(['Mais Alto e Mais Rápido'])) meters += 3;
   if (hasAny(['Indolente'])) meters -= 3;
+  if (hasAny(['Devagar, Jovem!'])) meters -= 3;
   if (hasAny(['Vagaroso'])) meters /= 2;
   return Math.max(0, meters).toLocaleString('pt-BR') + ' m';
 }

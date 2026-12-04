@@ -223,10 +223,11 @@ export function applyInventoryUpgrades(base: Entry, applied = appliedInventoryUp
       const margin = 21 - (21 - critical.margin) * (has('Ameaçadora') ? 2 : 1) - Number(has('Precisa')) - Number(material('Mitral'));
       fields.critical = `${Math.max(2, margin)}/x${critical.multiplier + Number(has('Maciça'))}`;
     }
-    const advances = Number(material('Adamante') || material('Couraça de kaiju')) + Number(has('Espinhoso')) + Number(has('Esmagador'));
+    const steps = Number(material('Adamante') || material('Couraça de kaiju')) +
+      Number(has('Espinhoso')) + Number(has('Esmagador')) - Number(has('Fósforo'));
     const initialDamage = fields.damage || (shield ? /pesado/i.test(fields.name) ? '1d6' : '1d4' : '');
     let damage = initialDamage;
-    for (let step = 0; step < advances; step++) damage = changeDamageStep(damage, 1);
+    for (let step = 0; step < Math.abs(steps); step++) damage = changeDamageStep(damage, Math.sign(steps));
     if (damage) fields.damage = damage + (damageBonus ? signed(damageBonus) : '');
     const extras = [
       ['Congelante', '1d6 frio'], ['Corrosiva', '1d6 ácido'], ['Elétrica', '1d6 eletricidade'], ['Flamejante', '1d6 fogo'],
@@ -239,10 +240,8 @@ export function applyInventoryUpgrades(base: Entry, applied = appliedInventoryUp
     else fields.range = increaseRange(fields.range ?? '', Number(has('Arremesso')) +
       Number(has('Mira telescópica')) + Number(has('Caçadora') && fields.purpose === 'À distância'));
   }
-  if (fields.category === 'Munição') {
-    if (has('Fósforo') && fields.damage) fields.damage = changeDamageStep(fields.damage, -1);
-    if (has('Incendiária')) fields.upgradeDamageExtra = '+1 fogo';
-  }
+  if (fields.category === 'Munição' && has('Fósforo') && fields.damage) fields.damage = changeDamageStep(fields.damage, -1);
+  if (has('Incendiária')) fields.upgradeDamageExtra = [fields.upgradeDamageExtra, '+1 fogo'].filter(Boolean).join(' · ');
   const skillBonuses: Partial<Record<Skill, number>> = {};
   const baseBonuses = parseEquipmentModifiers(fields.equipmentModifiers ?? '') ?? {};
   const referenceBonuses = catalogEquipmentModifiers(base);
