@@ -20,11 +20,13 @@ services:
       POSTGRES_USER: rubi20
       POSTGRES_PASSWORD: rubi20-dev
       POSTGRES_HOST: db
+      EXPO_LAN_IP: ${EXPO_LAN_IP:-}
     depends_on:
       db:
         condition: service_healthy
     ports:
       - "127.0.0.1:8000:8000"
+      - "${EXPO_LAN_IP:-127.0.0.1}:8000:8000"
     volumes:
       - ./backend:/app
 
@@ -32,6 +34,7 @@ services:
     build: ./mobile
     environment:
       REACT_NATIVE_PACKAGER_HOSTNAME: ${EXPO_LAN_IP:-}
+      EXPO_PUBLIC_API_URL: http://${EXPO_LAN_IP:-127.0.0.1}:8000
     ports:
       - "8081:8081"
     volumes:

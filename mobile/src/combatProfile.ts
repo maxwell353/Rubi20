@@ -1,3 +1,4 @@
+import { limitHitPoints } from './hit-points';
 import { callusedArmsDefenseLabel, creationCombat } from './creation-combat';
 import { classVariants } from './character-options';
 import { equippedModifiers } from './equipment-modifiers';
@@ -151,7 +152,7 @@ export function resolveCombat(saved: Combat | undefined, defaults: ReturnType<ty
   }
   const mp = resolveResource(saved?.mp, defaults.maxMP, manual.mp);
   return {
-    hp: resolveResource(saved?.hp, defaults.maxHP, manual.hp),
+    hp: limitHitPoints(resolveResource(saved?.hp, defaults.maxHP, manual.hp)),
     mp: { ...mp, current: Math.max(0, mp.current) },
     defense: manual.defense && saved ? saved.defense : defaults.defense,
     speed: manual.speed && saved?.speed ? saved.speed : defaults.speed,

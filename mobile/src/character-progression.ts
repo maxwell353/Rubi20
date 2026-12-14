@@ -228,7 +228,7 @@ export function buildProgression(start: string, classes: Record<number, string>,
   for (let current = names.length + 1; current <= level; current++) {
     const name = current === 1 ? start : classes[current];
     if (!priorComplete || !name || !compatibleClasses(names).includes(name) ||
-      (context.deity && needsDevotion(name) && !deityEligible(context.deity, {
+      (context.deity && !context.customDeity && needsDevotion(name) && !deityEligible(context.deity, {
         race: context.race ?? 'Humano', characterClass: name, duyshidakk: context.duyshidakk,
       }))) {
       rows.push({ level: current, name: priorComplete ? undefined : name, classLevel: 0, features: [], slots: [], complete: false });
@@ -252,7 +252,7 @@ export function buildProgression(start: string, classes: Record<number, string>,
     }
     acquiredEntries.push(...features);
     const addDevotionBenefits = () => {
-      if (current > 1) choices.push(...deityPowerSlots(context.deity, name).slice(divinePowers));
+      if (current > 1 && !context.customDeity) choices.push(...deityPowerSlots(context.deity, name).slice(divinePowers));
       if (!['Clérigo', 'Frade'].includes(name)) return;
       const channels = clericalChannels(context.deity);
       if (channels.length === 1) clericalChannel = channels[0];

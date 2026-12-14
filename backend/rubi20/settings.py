@@ -11,6 +11,8 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 INSTALLED_APPS = [
     "django.contrib.auth",
     "django.contrib.contenttypes",
+    "django.contrib.sessions",
+    "rubi20",
 ]
 
 DATABASES = {
@@ -22,3 +24,24 @@ DATABASES = {
         "HOST": os.environ["POSTGRES_HOST"],
     }
 }
+
+if os.getenv("EXPO_LAN_IP"):
+    ALLOWED_HOSTS.append(os.environ["EXPO_LAN_IP"])
+
+DEBUG = False
+MIDDLEWARE = [
+    "django.contrib.sessions.middleware.SessionMiddleware",
+    "django.middleware.csrf.CsrfViewMiddleware",
+    "django.contrib.auth.middleware.AuthenticationMiddleware",
+]
+SESSION_COOKIE_NAME = "rubi20_session"
+CSRF_COOKIE_NAME = "rubi20_csrf"
+AUTH_PASSWORD_VALIDATORS = [
+    {"NAME": "django.contrib.auth.password_validation." + validator}
+    for validator in [
+        "UserAttributeSimilarityValidator",
+        "MinimumLengthValidator",
+        "CommonPasswordValidator",
+        "NumericPasswordValidator",
+    ]
+]

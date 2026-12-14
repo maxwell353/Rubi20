@@ -1,3 +1,4 @@
+import { limitHitPoints } from './hit-points';
 import { inventoryCatalog, inventoryCategories } from './inventoryCatalog';
 import { spellCatalog } from './spellCatalog';
 import { abilityCatalog } from './abilityCatalog';
@@ -87,8 +88,9 @@ export function availableResource(combat: CombatResources, id: 'hp' | 'mp') {
 
 export function adjustCombatResource<T extends CombatResources>(combat: T, id: 'hp' | 'mp', amount: number): T {
   const spent = Math.min(combat.temporary?.[id] ?? 0, Math.max(0, -amount));
+  const updated = adjustResource(combat[id], amount + spent);
   return {
-    ...combat, [id]: adjustResource(combat[id], amount + spent),
+    ...combat, [id]: id === 'hp' ? limitHitPoints(updated) : updated,
     ...(spent ? { temporary: { ...combat.temporary, [id]: combat.temporary![id]! - spent } } : {}),
   };
 }

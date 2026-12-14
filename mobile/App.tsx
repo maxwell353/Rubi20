@@ -1,3 +1,7 @@
+import { houseEntries, houseRulesKey, ruleSummary, usedHouseRules, prepareRule, ruleFields, ruleKinds, type HouseRule, type RuleField } from './src/house-rules';
+import { minimumHitPoints, negativeBarProgress } from './src/hit-points';
+import { accountPost } from './src/api';
+import { party, type Invitation, type Player, type SharedSheet } from './src/party';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { File, Paths } from 'expo-file-system';
@@ -5,7 +9,7 @@ import { getDocumentAsync } from 'expo-document-picker';
 import { launchImageLibraryAsync } from 'expo-image-picker';
 import { isAvailableAsync as isSharingAvailable, shareAsync } from 'expo-sharing';
 import { StatusBar } from 'expo-status-bar';
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { createContext, Fragment, useContext, useEffect, useRef, useState } from 'react';
 import {
   AccessibilityInfo, Alert, Animated, BackHandler, Image, Modal, Platform, Pressable, ScrollView, Share, StyleSheet,
   Text, TextInput, View,
@@ -80,8 +84,18 @@ import {
 
 const ruby = require('./assets/rubi-da-virtude.png');
 const colors = { bg: '#140D21', card: '#241636', ink: '#F9EDF9', muted: '#CDB9DD', border: '#493458', accent: '#E6B58A', selected: '#3A2251' };
-const legacySheetKey = 'rubi20.sheet.v1';
-const charactersKey = 'rubi20.characters.v1';
+const AccountId = createContext<number | undefined>(undefined);
+
+function useAccountId() {
+  const id = useContext(AccountId);
+  if (!id) throw new Error('Conta necessária para acessar dados pessoais.');
+  return id;
+}
+
+function accountKey(id: number, key: string) {
+  return `account.${id}.${key}`;
+}
+
 const serif = Platform.OS === 'ios' ? 'Georgia' : 'serif';
 const diceHistoryLimit = 10;
 type DiceRoll = { title: string; value: string };
@@ -101,7 +115,7 @@ const initial: Sheet = { lists: {}, conditions: [], skills: {}, info: {}, invent
 type Draft = { section: ListSection; id?: string; values: Record<string, string> };
 type Page = 'home' | Section;
 type Icon = keyof typeof Ionicons.glyphMap;
-type Identity = { name: string; race?: string; raceSelection?: RaceSelection; characterClass?: string; classLevels?: string[]; origin?: string; deity?: string; duyshidakk?: boolean; blessedPatron?: string; photo?: string };
+type Identity = { houseOrigin?: HouseRule; houseDeity?: HouseRule; name: string; race?: string; raceSelection?: RaceSelection; characterClass?: string; classLevels?: string[]; origin?: string; deity?: string; duyshidakk?: boolean; blessedPatron?: string; photo?: string };
 type Character = Identity & { id: string; sheet: Sheet; buildGuide?: BuildGuide };
 type StartingGear = { items: Entry[]; wealth: number; combat: Combat; spells: Entry[]; spellAttribute?: string;
   baseScores: SkillProfile['attributes']; };
@@ -119,9 +133,10 @@ const destinations = [
   { id: 'builds', title: 'Builds', icon: 'layers-outline' },
   { id: 'bestiary', title: 'Bestiário', icon: 'paw-outline' },
   { id: 'distinctions', title: 'Distinções', icon: 'ribbon-outline' },
+  { id: 'feedback', title: 'Enviar feedback', icon: 'chatbox-ellipses-outline' },
 ] as const;
 type Destination = (typeof destinations)[number]['id'];
-const homeOnlyDestinations: Destination[] = ['builds', 'bestiary', 'distinctions'];
+const homeOnlyDestinations: Destination[] = ['builds', 'bestiary', 'distinctions', 'feedback'];
 const characterTabs = [
   { id: 'home', title: 'Home', icon: 'home-outline' },
   { id: 'combat', title: 'Combate', icon: 'flash-outline' },
@@ -200,8 +215,8 @@ function Field({ label, value, onChange, multiline = false, autoFocus = false }:
   </View>;
 }
 
-function ResourceBar({ resource, label, color, change }: {
-  resource: Resource; label: string; color: string; change: (delta: number) => void | Promise<boolean>;
+function ResourceBar({ resource, label, color, change, minimum = 0 }: {
+  resource: Resource; label: string; color: string; minimum?: number; change: (delta: number) => void | Promise<boolean>;
 }) {
   const [amount, setAmount] = useState<string>();
   const lock = useRef(false);
@@ -209,6 +224,7 @@ function ResourceBar({ resource, label, color, change }: {
   const number = amount === undefined ? 1 : Number(amount);
   const valid = amount === undefined || (/^\d+$/.test(amount) && Number.isSafeInteger(number) && number > 0);
   const progress = resource.max ? Math.max(0, Math.min(1, resource.current / resource.max)) : 0;
+  const negativeProgress = negativeBarProgress(resource.current, minimum);
   async function apply(sign: -1 | 1) {
     if (lock.current || !valid) return;
     lock.current = true;
@@ -223,10 +239,17 @@ function ResourceBar({ resource, label, color, change }: {
   return <View style={s.resourceRow}>
     <Action icon="remove" label={`Subtrair ${label}`} disabled={!valid || busy} onPress={() => void apply(-1)} />
     <View style={s.grow}>
-      <Pressable accessibilityRole="button" accessibilityLabel={`Ajustar ${label}, ${resource.current} de ${resource.max}`}
+      <Pressable accessibilityRole="button" accessibilityLabel={`Ajustar ${label}, ${resource.current} de ${resource.max}` +
+        (negativeProgress === null ? '' : `, mínimo de ${minimum} PV`)}
         onPress={() => setAmount(previous => previous === undefined ? '' : undefined)}>
         <Text style={s.label}>{resource.current} / {resource.max} {label}</Text>
         <View style={s.track}><View style={[s.trackFill, { width: `${progress * 100}%`, backgroundColor: color }]} /></View>
+        {negativeProgress !== null && <>
+          <View style={s.track}>
+            <View style={[s.trackFill, { width: `${negativeProgress * 100}%`, backgroundColor: '#FFAA49' }]} />
+          </View>
+          <Text style={s.caption}>Mínimo de {minimum} PV</Text>
+        </>}
       </Pressable>
       {amount !== undefined && <TextInput accessibilityLabel={`Quantidade de ${label}`} keyboardType="number-pad" autoFocus
         style={s.input} placeholder="Quantidade para + ou −" placeholderTextColor={colors.muted}
@@ -799,7 +822,7 @@ function FavoriteStar({ name, active, disabled, onPress }: {
   </Pressable>;
 }
 
-function ThreatChoices({ label, choices, value, onChange }: {
+function ChoiceChips({ label, choices, value, onChange }: {
   label: string; choices: readonly string[]; value: string; onChange: (value: string) => void;
 }) {
   return <View style={s.field}><Text style={s.label}>{label}</Text>
@@ -902,7 +925,7 @@ function ThreatPowerEditor({ spells, items, change, unfinished }: {
       </>}
       <Field label={`Nome · ${kind}`} value={draft.name} onChange={name => setDraft({ ...draft, name })} />
       <Field label="Descrição e efeitos" value={draft.effect} multiline onChange={effect => setDraft({ ...draft, effect })} />
-      <ThreatChoices label="Tipo de ação" choices={threatActions} value={draft.action ?? ''} onChange={action => setDraft({ ...draft, action })} />
+      <ChoiceChips label="Tipo de ação" choices={threatActions} value={draft.action ?? ''} onChange={action => setDraft({ ...draft, action })} />
       <Chip label="Custa PM" active={mana !== ''} onPress={() => setMana(mana === '' ? '1' : '')} />
       {mana !== '' && <Field label="Custo em PM" value={mana} onChange={setMana} />}
       <ThreatRolls value={draft.rolls ?? []} onChange={rolls => setDraft({ ...draft, rolls })} />
@@ -961,14 +984,14 @@ function ThreatAttackEditor({ attack, damage, items, change, unfinished }: {
       {([['name', 'Nome do ataque'], ['bonus', 'Bônus de ataque'], ['dice', 'Dados de dano (ex. 2d8)'],
         ['damageBonus', 'Dano bônus fixo'], ['margin', 'Margem de ameaça'], ['multiplier', 'Multiplicador de crítico']] as const)
         .map(([key, label]) => <Field key={key} label={label} value={draft[key]} onChange={value => setDraft({ ...draft, [key]: value })} />)}
-      <ThreatChoices label="Tipo de dano" choices={damageTypes} value={draft.damageType} onChange={damageType => setDraft({ ...draft, damageType })} />
+      <ChoiceChips label="Tipo de dano" choices={damageTypes} value={draft.damageType} onChange={damageType => setDraft({ ...draft, damageType })} />
       <Text style={s.label}>Dados de dano bônus</Text>
       {extra.map((item, i) => <View style={s.inline} key={i}>
         <Text style={[s.caption, s.grow]}>{item.dice} · {item.type}</Text>
         <Action icon="trash-outline" label={`Remover dano bônus ${i + 1}`} onPress={() => setExtra(extra.filter((_, index) => index !== i))} />
       </View>)}
       <Field label="Dados adicionais (ex. 1d6)" value={extraDice} onChange={setExtraDice} />
-      <ThreatChoices label="Tipo do dano adicional" choices={damageTypes} value={extraType} onChange={setExtraType} />
+      <ChoiceChips label="Tipo do dano adicional" choices={damageTypes} value={extraType} onChange={setExtraType} />
       <Action icon="add-circle-outline" label="Adicionar dano bônus" disabled={!extraType || diceAverage(extraDice) === undefined}
         onPress={() => { setExtra([...extra, { dice: extraDice.trim().replace(/\s/g, ''), type: extraType }]); setExtraDice(''); setExtraType(''); }} />
       <Text style={s.label}>Condições concedidas</Text>
@@ -1106,19 +1129,19 @@ function ThreatWizard({ close, save, categories }: {
       </View>
       <View style={s.card}>
         <Text style={s.cardTitle}>Classificação</Text>
-        <ThreatChoices label="Tipo" choices={threatTypes} value={value('type')} onChange={type => update('type', type)} />
+        <ChoiceChips label="Tipo" choices={threatTypes} value={value('type')} onChange={type => update('type', type)} />
         {field('subtype', 'Subtipo, raça ou grupo (opcional)')}
-        <ThreatChoices label="Tamanho" choices={sizes} value={value('size')} onChange={size => update('size', size)} />
-        <ThreatChoices label="Papel" choices={threatRoles} value={role} onChange={item => setRole(item as Creature['role'])} />
+        <ChoiceChips label="Tamanho" choices={sizes} value={value('size')} onChange={size => update('size', size)} />
+        <ChoiceChips label="Papel" choices={threatRoles} value={role} onChange={item => setRole(item as Creature['role'])} />
         <Text style={s.caption}>Solo enfrenta o grupo sozinho. Lacaio funciona melhor em quantidade. Especial traz efeitos únicos, como um conjurador, aliado ou NPC social.</Text>
       </View>
       <View style={s.card}>
         <Text style={s.cardTitle}>Nível de desafio</Text>
         <View style={s.wrap}>{threatTiers.map(item => <Chip key={item.name} label={`${item.name} · ${item.range}`}
           active={tier === item} onPress={() => update('challenge', item.defaultND)} />)}</View>
-        <ThreatChoices label="ND" choices={tierLevels} value={challenge} onChange={nd => update('challenge', nd)} />
+        <ChoiceChips label="ND" choices={tierLevels} value={challenge} onChange={nd => update('challenge', nd)} />
         {tier.name === 'Lenda+' && <Text style={s.caption}>S e S+ são classificações especiais. Use ND 20 como referência para perícias e ajuste os valores para a criatura.</Text>}
-        <ThreatChoices label="Sugestões de deslocamento" choices={movementTypes} value={movement}
+        <ChoiceChips label="Sugestões de deslocamento" choices={movementTypes} value={movement}
           onChange={item => setMovement(item as typeof movement)} />
         {field('speed', 'Deslocamento (inclua modos adicionais, se houver)', false, speed)}
         <View style={s.wrap}>{speeds.map((item, i) =>
@@ -1139,10 +1162,10 @@ function ThreatWizard({ close, save, categories }: {
         <Chip label="Possui pontos de mana" active={mana} onPress={() => setMana(!mana)} />
         {mana && <>{field('mana', 'Pontos de mana', false, String(suggestedMana))}
           <Text style={s.caption}>Referência de 3 PM por ND para habilidades. Para magia de classe, indique a classe e o nível de conjuração.</Text>
-          <ThreatChoices label="Origem da reserva" choices={['Habilidades', 'Arcanista', 'Bardo', 'Clérigo', 'Druida']}
+          <ChoiceChips label="Origem da reserva" choices={['Habilidades', 'Arcanista', 'Bardo', 'Clérigo', 'Druida']}
             value={casterClass || 'Habilidades'} onChange={item => update('casterClass', item === 'Habilidades' ? '' : item)} />
           {!!casterClass && field('casterLevel', 'Nível de conjurador', false, String(casterLevel))}
-          {casterClass === 'Arcanista' && <ThreatChoices label="Caminho" choices={['Bruxo', 'Feiticeiro', 'Mago']}
+          {casterClass === 'Arcanista' && <ChoiceChips label="Caminho" choices={['Bruxo', 'Feiticeiro', 'Mago']}
             value={value('casterPath') || 'Mago'} onChange={item => update('casterPath', item)} />}
         </>}
         {resistances.map((skill, i) => <View style={s.field} key={skill}>
@@ -1178,7 +1201,7 @@ function ThreatWizard({ close, save, categories }: {
     {step === 5 && <View style={s.card}>
       <Text style={s.cardTitle}>Tesouro e equipamentos</Text>
       {field('equipment', 'Equipamentos', true)}
-      <ThreatChoices label="Nível de tesouro" choices={treasureLevels} value={value('treasure')} onChange={item => update('treasure', item)} />
+      <ChoiceChips label="Nível de tesouro" choices={treasureLevels} value={value('treasure')} onChange={item => update('treasure', item)} />
       <Text style={s.caption}>Nenhum · sem recompensa. Metade · 50%. Padrão · referência do ND. Dobro · 200%.</Text>
       {field('specialTreasure', 'Tesouro especial ou observações (opcional)', true)}
     </View>}
@@ -1526,7 +1549,8 @@ function BuildGuidance({ build, current, target }: { build: BuildGuide; current:
 }
 
 function Builds({ close, useBuild, ready }: { close: () => void; useBuild: (build: Build, level: number) => void; ready: boolean }) {
-  const key = 'rubi20.builds.v1';
+  const owner = useAccountId();
+  const key = accountKey(owner, 'rubi20.builds.v1');
   const [saved, setSaved] = useState<Build[]>();
   const [error, setError] = useState('');
   const [query, setQuery] = useState('');
@@ -1539,7 +1563,7 @@ function Builds({ close, useBuild, ready }: { close: () => void; useBuild: (buil
   const [level, setLevel] = useState(1);
   const [expanded, setExpanded] = useState(1);
   const [filter, setFilter] = useState<'all' | 'favorites'>('all');
-  const favorites = useFavorites(buildsFavoritesKey);
+  const favorites = useFavorites(accountKey(owner, buildsFavoritesKey));
   const writing = useRef(false);
   useEffect(() => {
     AsyncStorage.getItem(key).then(raw => {
@@ -1747,7 +1771,47 @@ function Builds({ close, useBuild, ready }: { close: () => void; useBuild: (buil
   </View>;
 }
 
+function HouseRulePicker({ rules, selected, toggle, close }: {
+  rules: HouseRule[]; selected: HouseRule[]; toggle: (rule: HouseRule) => void; close: () => void;
+}) {
+  const [query, setQuery] = useState('');
+  const [kind, setKind] = useState('');
+  const term = simplify(query.trim().replace(/^#/, ''));
+  const matches = rules.filter(rule => (!kind || rule.kind === kind) &&
+    [rule.name, rule.tag, rule.detail, rule.description, ...Object.values(rule.values ?? {})]
+      .some(value => value && simplify(value).includes(term)));
+  return <Overlay title="Regras da casa" close={close} footer={
+    <Pressable accessibilityRole="button" style={s.primary} onPress={close}>
+      <Text style={s.primaryText}>Concluir ({selected.length})</Text>
+    </Pressable>}>
+    <Text style={s.caption}>Origem e divindade substituem a escolha atual. As demais regras são extras. Combine os requisitos e benefícios com o mestre.</Text>
+    <Field label="Buscar por nome, tipo ou tag" value={query} onChange={setQuery} />
+    <View style={s.wrap}>
+      <Chip label="Todas" active={!kind} onPress={() => setKind('')} />
+      {ruleKinds.filter(type => rules.some(rule => rule.kind === type)).map(type =>
+        <Chip key={type} label={type} active={kind === type} onPress={() => setKind(type)} />)}
+    </View>
+    {matches.map(rule => {
+      const checked = selected.some(item => item.id === rule.id);
+      const summary = ruleSummary(rule);
+      return <Pressable key={rule.id} accessibilityRole="checkbox" accessibilityState={{ checked }}
+        style={[s.card, checked && s.selected]} onPress={() => toggle(rule)}>
+        <View style={s.inline}>
+          <Ionicons name={checked ? 'checkbox' : 'square-outline'} size={22} color={colors.accent} />
+          <View style={s.grow}>
+            <Text style={s.cardTitle}>{rule.name}</Text>
+            <Text style={s.gold}>{[rule.detail || 'Regra', rule.tag && '#' + rule.tag].filter(Boolean).join(' · ')}</Text>
+          </View>
+        </View>
+        {!!summary && <Text style={s.caption}>{summary}</Text>}
+      </Pressable>;
+    })}
+    {!matches.length && <Text style={s.caption}>Nenhuma regra encontrada.</Text>}
+  </Overlay>;
+}
+
 function revalidateDeity(identity: Identity): Identity {
+  if (identity.houseDeity) return identity;
   return identity.deity && ![identity.characterClass, ...(identity.classLevels ?? [])].some(characterClass =>
     deityEligible(identity.deity!, { ...identity, characterClass })) ? { ...identity, deity: undefined } : identity;
 }
@@ -1761,6 +1825,7 @@ function CharacterEditor({ character, save, close, advance = false, forBuild = f
   preset?: { build: Build; level: number };
   startAdvance?: () => void;
 }) {
+  const owner = useAccountId();
   const profile = character?.sheet.skillProfile ?? defaultProfile;
   const suggestedScores = preset?.build.setup?.baseScores ??
     (preset && (preset.build.setup?.profile.level ?? 1) === 1 ? preset.build.scores : undefined);
@@ -1769,9 +1834,59 @@ function CharacterEditor({ character, save, close, advance = false, forBuild = f
     characterClass: preset.build.characterClass, origin: preset.build.origin || undefined, deity: preset.build.deity || undefined,
     blessedPatron: preset.build.setup?.blessedPatron, duyshidakk: preset.build.setup?.duyshidakk ?? (preset.build.deity === 'Thwor' || undefined),
   }) : ({
+    houseOrigin: character?.houseOrigin, houseDeity: character?.houseDeity,
     name: character?.name ?? '', classLevels: character?.classLevels, race: character?.race, raceSelection: character?.raceSelection, characterClass: character?.characterClass,
     origin: character?.origin, deity: character?.deity, blessedPatron: character?.blessedPatron, duyshidakk: character?.duyshidakk ?? (character?.deity === 'Thwor' || undefined),
   }));
+  const [houseEnabled, setHouseEnabled] = useState(false);
+  const [houseCatalog, setHouseCatalog] = useState<HouseRule[]>();
+  const [choosingRules, setChoosingRules] = useState(false);
+  const [extras, setExtras] = useState<HouseRule[]>([]);
+  const chosenRules = [...extras, ...[identity.houseOrigin, identity.houseDeity].filter((rule): rule is HouseRule => !!rule)];
+  const house = houseEntries(extras);
+  useEffect(() => {
+    if (!houseEnabled) return;
+    let active = true;
+    AsyncStorage.getItem(houseRulesKey).then(raw => {
+      const items = raw ? JSON.parse(raw) : [];
+      if (!Array.isArray(items)) throw new Error();
+      if (active) setHouseCatalog(items);
+    }).catch(() => {
+      if (active) {
+        setHouseEnabled(false);
+        Alert.alert('Não foi possível carregar as regras da casa.');
+      }
+    });
+    return () => { active = false; };
+  }, [houseEnabled]);
+
+  function toggleHouseRule(rule: HouseRule) {
+    const next = chosenRules.some(item => item.id === rule.id) ? undefined : rule;
+    if (rule.kind === 'Origem' || rule.kind === 'Divindade') {
+      setIdentity(previous => rule.kind === 'Origem' ?
+        { ...previous, origin: next?.name, houseOrigin: next } :
+        { ...previous, deity: next?.name, houseDeity: next });
+      setPowerSelections({});
+    } else {
+      setExtras(previous => next ? [...previous, rule] : previous.filter(item => item.id !== rule.id));
+    }
+  }
+
+  function toggleHouseMode() {
+    if (houseEnabled) {
+      setExtras([]);
+      setHouseCatalog(undefined);
+      if (identity.houseOrigin || identity.houseDeity) {
+        setIdentity(previous => ({ ...previous,
+          ...(previous.houseOrigin ? { origin: undefined, houseOrigin: undefined } : {}),
+          ...(previous.houseDeity ? { deity: undefined, houseDeity: undefined } : {}),
+        }));
+        setPowerSelections({});
+      }
+    }
+    setHouseEnabled(!houseEnabled);
+  }
+
   const minimumLevel = advance ? Math.min(20, profile.level + 1) : 1;
   const [level, setLevel] = useState(() => preset?.level ??
     (Number.isInteger(profile.level) ? Math.min(20, Math.max(minimumLevel, profile.level)) : minimumLevel));
@@ -1919,8 +2034,8 @@ function CharacterEditor({ character, save, close, advance = false, forBuild = f
   const racialSlots = showProgression
     ? racialPowerSlots(identity.race, identity.raceSelection ?? emptyRaceSelection, identity.origin)
       .map(slot => ({ ...slot, options: slot.options.flatMap(expandPower) })) : [];
-  const divineSlots = showProgression ? deityPowerSlots(identity.deity, identity.characterClass) : [];
-  const origin = originBenefits(showProgression ? identity.origin : undefined, trainedSkills,
+  const divineSlots = showProgression && !identity.houseDeity ? deityPowerSlots(identity.deity, identity.characterClass) : [];
+  const origin = originBenefits(showProgression && !identity.houseOrigin ? identity.origin : undefined, trainedSkills,
     new Map(selectedCrafts.map(skill => [skill, craftName(skill)])), [...(training?.required ?? []),
       ...(training?.alternative ?? []), ...(training?.options ?? [])]);
   const slots = [...origin.slots, ...racialSlots, ...divineSlots];
@@ -1932,7 +2047,7 @@ function CharacterEditor({ character, save, close, advance = false, forBuild = f
     known: new Set(effects.powers.map(power => powerKey(power.fields.name))),
     proficiency: initialProficiency(identity.characterClass ?? '', identity.race), circle: 0,
     tormenta: identity.race === 'Lefou' || identity.race === 'Kaijin' ? 2 : 0,
-    deity: identity.deity, race: identity.race, duyshidakk: identity.duyshidakk,
+    customDeity: !!identity.houseDeity, deity: identity.deity, race: identity.race, duyshidakk: identity.duyshidakk,
   };
   const martialHeritage = identity.race === 'Suraggel' && identity.raceSelection?.options['Herança planar'] === 'Werra' &&
     identity.raceSelection.options['Proficiência de Werra'] === 'Armas marciais';
@@ -2038,7 +2153,7 @@ function CharacterEditor({ character, save, close, advance = false, forBuild = f
   const purchasePrice = (item: Entry) => equipmentPrice(item) * (adaptGear && requiresEquipmentAdaptation(item) ? 1.5 : 1);
   const shopItems = purchases.map(id => equipmentById.get(id)!);
   const balance = (startingCash ?? 0) - shopItems.reduce((sum, item) => sum + purchasePrice(item), 0);
-  const gearItems: Entry[] = [
+  const standardGear: Entry[] = [
     ...kit.fixed.map(id => ({ slot: 'fixed', item: equipmentById.get(id)! })),
     ...chosenKit,
     ...shopItems.map((item, index) => ({
@@ -2047,6 +2162,7 @@ function CharacterEditor({ character, save, close, advance = false, forBuild = f
   ].map(({ slot, item }) => ({ id: `starting:${slot}:${item.id}`, fields: { ...item.fields, catalogId: item.id,
     ...(adaptGear && requiresEquipmentAdaptation(item) ? { name: `${item.fields.name} (adaptado)` } : {}),
   } }));
+  const gearItems = [...standardGear, ...house.inventory];
   const activeEquipment = Object.fromEntries(['Arma', 'Armadura', 'Escudo'].map(category => {
     const eligible = gearItems.filter(item => item.fields.category === category && canEquipStartingItem(item));
     return [category, equippedItems[category] === '' ? '' :
@@ -2063,7 +2179,7 @@ function CharacterEditor({ character, save, close, advance = false, forBuild = f
       !!character || (step === 'review' && canAdvanceFromPowers && kitComplete)
   );
   const combatPreview = step === 'review' && progression?.complete ? creationCombat(progression.names, progression.attributes,
-    [...effects.powers, ...optionalEntries, ...classFeaturesReceived, ...allChoices.flatMap(choice => choice.ability ? [choice.ability] : [])],
+    [...effects.powers, ...optionalEntries, ...house.abilities, ...classFeaturesReceived, ...allChoices.flatMap(choice => choice.ability ? [choice.ability] : [])],
     startingItems, identity.origin) : undefined;
 
   function craftField(skill: Skill) {
@@ -2125,8 +2241,8 @@ function CharacterEditor({ character, save, close, advance = false, forBuild = f
 
   async function submit() {
     if (!readyToSave) return;
-    const cleaned = { name: identity.name.trim(), race: identity.race?.trim(), raceSelection: identity.raceSelection, characterClass: identity.characterClass?.trim(),
-      origin: identity.origin?.trim(), deity: selectedDevotion && (!character && ![identity.characterClass, ...(progression?.names ?? [])].some(characterClass =>
+    const cleaned = { houseOrigin: identity.houseOrigin, houseDeity: identity.houseDeity, name: identity.name.trim(), race: identity.race?.trim(), raceSelection: identity.raceSelection, characterClass: identity.characterClass?.trim(),
+      origin: identity.origin?.trim(), deity: selectedDevotion && (!identity.houseDeity && !character && ![identity.characterClass, ...(progression?.names ?? [])].some(characterClass =>
         deityEligible(selectedDevotion, { ...identity, characterClass, blessedPatron })) ? undefined : selectedDevotion),
       duyshidakk: identity.duyshidakk, blessedPatron: blessedPatron ?? identity.blessedPatron };
     setBusy(true);
@@ -2135,7 +2251,7 @@ function CharacterEditor({ character, save, close, advance = false, forBuild = f
       if (pickedPhoto) {
         const source = new File(pickedPhoto);
         const extension = /^[.]\w{1,6}$/.test(source.extension) ? source.extension : '.jpg';
-        savedPhoto = `rubi20-personagem-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}${extension}`;
+        savedPhoto = `rubi20-${owner}-personagem-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}${extension}`;
         await source.copy(new File(Paths.document, savedPhoto));
       }
       const totals = progression?.attributes ?? initialAttributes;
@@ -2151,6 +2267,7 @@ function CharacterEditor({ character, save, close, advance = false, forBuild = f
         ...(row?.name ? { acquiredClass: row.name, acquiredClassLevel: String(row.classLevel) } : {}),
       });
       const acquiredPowers = [
+        ...house.abilities,
         ...(advance ? [] : effects.powers.map(entry => character ? entry : {
           ...entry, fields: { ...entry.fields, ...acquisitionFields(1, 'automatic') },
         })),
@@ -2225,12 +2342,12 @@ function CharacterEditor({ character, save, close, advance = false, forBuild = f
       }, advance || !character || identity.raceSelection || character?.raceSelection ? acquiredPowers : undefined, skillValues,
       combatPreview ? { items: startingItems, wealth: balance, combat: combatPreview,
         baseScores: Object.fromEntries(attributes.map((key, index) => [key, Number(scores[index])])) as SkillProfile['attributes'],
-        spells: allChoices.flatMap(choice => {
+        spells: [...house.spells, ...allChoices.flatMap(choice => {
           if (!choice.spell) return [];
           const row = choiceRows.get(choice)?.row;
           return [forBuild ? { ...choice.spell, fields: { ...choice.spell.fields, acquiredLevel: String(row?.level ?? 1) } } : choice.spell];
         }).filter((spell, index, spells) =>
-          spells.findIndex(other => powerKey(other.fields.name) === powerKey(spell.fields.name)) === index),
+          spells.findIndex(other => powerKey(other.fields.name) === powerKey(spell.fields.name)) === index)],
         spellAttribute: allChoices.find(choice => choice.spell?.fields.castingClass === identity.characterClass)?.spell?.fields.attribute ??
           allChoices.find(choice => choice.spell?.fields.castingClass)?.spell?.fields.attribute,
       } : undefined, advance ? allChoices.flatMap(choice => choice.spell ? [choice.spell] : []) : undefined);
@@ -2240,6 +2357,9 @@ function CharacterEditor({ character, save, close, advance = false, forBuild = f
       setBusy(false);
     }
   }
+  if (choosingRules && houseCatalog) return <HouseRulePicker rules={houseCatalog} selected={chosenRules}
+    toggle={toggleHouseRule} close={() => setChoosingRules(false)} />;
+
   if (distinctionLevel !== undefined && canChooseDistinction(distinctionLevel)) {
     return <Overlay title={draftDistinction ? 'Alterar Distinção' : 'Adicionar Distinção'} close={() => setDistinctionLevel(undefined)}>
       {draftDistinction && <Chip label="Remover distinção" onPress={() => {
@@ -2326,7 +2446,7 @@ function CharacterEditor({ character, save, close, advance = false, forBuild = f
     const priorDevotion = identity.deity ?? progression?.rows.slice(0, classAtLevel - 1)
       .flatMap(row => row.slots).find(slot => slot.chosen?.devotion)?.chosen?.devotion;
     const options = compatibleClasses(progression?.names.slice(0, classAtLevel - 1) ?? [])
-      .filter(name => !needsDevotion(name) || !priorDevotion || deityEligible(priorDevotion, { ...identity, characterClass: name }))
+      .filter(name => !needsDevotion(name) || !priorDevotion || identity.houseDeity || deityEligible(priorDevotion, { ...identity, characterClass: name }))
       .filter(name => simplify(name).includes(term));
     return <Overlay title={`Classe do ${classAtLevel}º nível`} close={() => setClassAtLevel(undefined)}>
       <Field label="Pesquisar classe" value={query} onChange={setQuery} />
@@ -2582,7 +2702,9 @@ function CharacterEditor({ character, save, close, advance = false, forBuild = f
         if (field === 'characterClass' && identity.characterClass !== name) setLevelClasses({});
         if (identity[field] !== name) setPowerSelections({});
         setIdentity(previous => {
-          const next = { ...previous, [field]: name, ...(field === 'characterClass' && previous.characterClass !== name ? { classLevels: undefined } : {}) };
+          const next = { ...previous, [field]: name,
+            ...(field === 'origin' ? { houseOrigin: undefined } : field === 'deity' ? { houseDeity: undefined } : {}),
+            ...(field === 'characterClass' && previous.characterClass !== name ? { classLevels: undefined } : {}) };
           return field === 'characterClass' || field === 'deity' ? revalidateDeity(next) : next;
         });
         setReferenceDetails(undefined);
@@ -2604,6 +2726,9 @@ function CharacterEditor({ character, save, close, advance = false, forBuild = f
     const groups = choice === 'deity'
       ? deityGroups.map(({ title, names }) => ({ title, options: names.filter(name => deityEligible(name, identity)).map(name => ({ name, source: '' })) }))
       : [{ title: '', options: characterOptions[choice].flatMap(({ source, names }) => names.map(name => ({ source, name }))) }];
+    const customOptions = (houseCatalog ?? []).filter(rule =>
+      ((choice === 'origin' && rule.kind === 'Origem') || (choice === 'deity' && rule.kind === 'Divindade')) &&
+      simplify(rule.name).includes(search));
     const results = groups.map(({ title, options }) => ({
       title,
       options: options.filter(({ name }) => simplify(name).includes(search))
@@ -2623,7 +2748,8 @@ function CharacterEditor({ character, save, close, advance = false, forBuild = f
       setPowerSelections({});
       setIdentity(previous => {
         if (choice === 'race') return revalidateDeity({ ...previous, race: undefined, raceSelection: undefined });
-        const next = { ...previous, [choice]: value };
+        const next = { ...previous, [choice]: value,
+          ...(choice === 'origin' ? { houseOrigin: undefined } : choice === 'deity' ? { houseDeity: undefined } : {}) };
         return choice === 'characterClass' ? revalidateDeity(next) : next;
       });
       setChoice(undefined);
@@ -2652,6 +2778,14 @@ function CharacterEditor({ character, save, close, advance = false, forBuild = f
           setIdentity(previous => revalidateDeity({ ...previous, duyshidakk: !previous.duyshidakk }));
           setPowerSelections({});
         }} />}
+      {!!customOptions.length && <Text style={s.gold}>Regras da casa</Text>}
+      {customOptions.map(rule => <Pressable key={rule.id} accessibilityRole="button" style={s.card} onPress={() => {
+        if (!chosenRules.some(item => item.id === rule.id)) toggleHouseRule(rule);
+        setChoice(undefined);
+      }}>
+        <Text style={s.cardTitle}>{rule.name}</Text>
+        <Text style={s.caption}>{ruleSummary(rule)}</Text>
+      </Pressable>)}
       {results.map(({ title, options }) => <View key={title} style={s.field}>
         {!!title && <Text accessibilityRole="header" style={s.cardTitle}>{title}</Text>}
         {options.map(({ name, source }) => <View key={name} style={s.row}>
@@ -2664,7 +2798,7 @@ function CharacterEditor({ character, save, close, advance = false, forBuild = f
           <Action icon="information-circle-outline" label={`Informações sobre ${name}`} onPress={() => select(name)} />
         </View>)}
       </View>)}
-      {results.length === 0 && <Text style={s.empty}>Nenhum resultado.</Text>}
+      {!customOptions.length && results.length === 0 && <Text style={s.empty}>Nenhum resultado.</Text>}
     </Overlay>;
   }
 
@@ -2762,6 +2896,17 @@ function CharacterEditor({ character, save, close, advance = false, forBuild = f
     {preset && ['identity', 'skills', 'powers', 'equipment'].includes(step) &&
       <BuildGuidance build={preset.build} current={0} target={level} />}
     {showIdentity && <>
+      {!character && !forBuild && <View style={s.card}>
+        <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: houseEnabled }} style={s.inline} onPress={toggleHouseMode}>
+          <Ionicons name={houseEnabled ? 'checkbox' : 'square-outline'} size={24} color={colors.accent} />
+          <Text style={[s.cardTitle, s.grow]}>Usar regras da casa</Text>
+        </Pressable>
+        {houseEnabled && (!houseCatalog ? <Text style={s.caption}>Carregando regras…</Text> :
+          !houseCatalog.length ? <Text style={s.caption}>Cadastre regras na Home em Regras da casa.</Text> : <>
+            <Chip label={chosenRules.length ? 'Alterar regras selecionadas' : 'Escolher regras da casa'} onPress={() => setChoosingRules(true)} />
+            {chosenRules.map(rule => <Text key={rule.id} style={s.caption}>{rule.detail} · {rule.name}</Text>)}
+          </>)}
+      </View>}
       {!forBuild && <View style={s.hero}>
         <CharacterPortrait key={preview} uri={preview} />
         <View style={s.heroText}>
@@ -2925,6 +3070,7 @@ function CharacterEditor({ character, save, close, advance = false, forBuild = f
         <Text style={s.cardTitle}>Voltar</Text>
       </Pressable>
       <Text style={s.cardTitle} accessibilityRole="header">Origem · {identity.origin}</Text>
+      {identity.houseOrigin && <Text style={s.caption}>{ruleSummary(identity.houseOrigin)}</Text>}
       {!!origin.automatic.length && <PowerGroups sections={[{
         label: 'Benefícios automáticos',
         entries: origin.automatic.map(option => ({ id: option.id, name: option.name, description: option.description })),
@@ -2946,7 +3092,7 @@ function CharacterEditor({ character, save, close, advance = false, forBuild = f
       </View>}
       {!!identity.deity && !isCollectiveDevotion(identity.deity) && <>
         <Text style={s.cardTitle} accessibilityRole="header">{identity.deity}</Text>
-        {divineSlots.length > 0 ? showPowerSlots(divineSlots) :
+        {identity.houseDeity ? <Text style={s.caption}>{ruleSummary(identity.houseDeity)}</Text> : divineSlots.length > 0 ? showPowerSlots(divineSlots) :
           <Text style={s.caption}>Nenhum poder concedido disponível para esta ficha.</Text>}
       </>}
       {showPowerSlots(slots.filter(slot => isTrainingBenefitSlot(slot.id) || slot.id.includes(':nimb-treino:')))}
@@ -3081,6 +3227,10 @@ function CharacterEditor({ character, save, close, advance = false, forBuild = f
           <Text style={s.cardTitle}>{identity.name}</Text>
           <Text style={s.caption}>{identity.race} · {classSummary(identity.characterClass, progression?.names)} · Nível {level}</Text>
         </View>
+        {!!chosenRules.length && <View style={s.card}>
+          <Text style={s.gold}>Regras da casa</Text>
+          {chosenRules.map(rule => <Text key={rule.id} style={s.label}>{rule.detail} · {rule.name}</Text>)}
+        </View>}
         {combatPreview && <View style={s.inline}>
           {[
             ['PV', combatPreview.hp.max], ['PM', combatPreview.mp.max], ['Defesa', combatPreview.defense],
@@ -3197,10 +3347,54 @@ function InventoryUpgradePicker({ item, mode, wallet, apply }: {
   </>;
 }
 
+function sheetProfile(character: Character) {
+  const { name, sheet } = character;
+  const savedProfile = sheet.skillProfile ?? defaultProfile;
+  const proficiencies = character.characterClass ? initialProficiency(character.characterClass, character.race) : undefined;
+  for (const ability of sheet.lists.abilities ?? []) {
+    const name = powerKey(ability.fields.name);
+    for (const proficiency of ['armaduras pesadas', 'escudos']) {
+      if (name === 'couraceiro' || name === `proficiencia · ${proficiency}`) proficiencies?.add(proficiency);
+    }
+  }
+  const weaponProficiencies = proficiencies ?? new Set<string>();
+  for (const ability of sheet.lists.abilities ?? []) {
+    const proficiency = powerKey(ability.fields.name).match(/^proficiencia · (.+)$/)?.[1];
+    if (proficiency) weaponProficiencies.add(proficiency);
+  }
+  if (character.race === 'Suraggel' && character.raceSelection?.options['Proficiência de Werra'] === 'Armas marciais')
+    weaponProficiencies.add('armas marciais');
+  const conditionEffects = characterConditionEffects(sheet.conditions);
+  const equipmentProfile = sheet.lists.inventory ? {
+    ...savedProfile, ...equipmentSkillPenalties(sheet.lists.inventory, proficiencies, name),
+    equipment: equippedModifiers(sheet.lists.inventory,
+      (character.classLevels ?? [character.characterClass]).some(name => name === 'Clérigo' || name === 'Frade'),
+      proficiencies?.has('armaduras pesadas')),
+  } : savedProfile;
+  const ageComplications = new Set((sheet.lists.abilities ?? []).filter(entry => entry.fields.type === 'Complicação')
+    .map(entry => entry.fields.name));
+  const profile = { ...equipmentProfile, conditionEffects, ageComplications, nimbDevotee: character.deity === 'Nimb' };
+  return { profile, conditionEffects, weaponProficiencies };
+}
+
+function spellStats(sheet: Sheet, profile: ReturnType<typeof sheetProfile>['profile'],
+  defaults: ReturnType<typeof characterCombatDefaults>) {
+  const spellAttribute = sheet.spells.attribute ||
+    (defaults.magic ? castingAttributes[defaults.magic] : '');
+  const modifierKey = attributes.find(key => [key, castingAttributes[key]].some(value =>
+    simplify(value) === simplify(spellAttribute.trim())));
+  const spellModifier = sheet.spells.modifier || (modifierKey ? String(effectiveAttribute(profile, modifierKey)) : '');
+  const spellDC = sheet.spells.dc || (spellModifier.trim() && integer(spellModifier) ?
+    String(10 + Math.floor(profile.level / 2) + Number(spellModifier)) : '');
+  return { spellAttribute, spellModifier, spellDC };
+}
+
 function CharacterSheet({ character, setSheet, close, edit, advance }: {
   character: Character; setSheet: (update: (sheet: Sheet) => Sheet) => void; close: () => void; edit: () => void; advance: () => void;
 }) {
   const { name, sheet } = character;
+  const houseRules = usedHouseRules(character);
+  const [showRules, setShowRules] = useState(false);
   const [page, setPage] = useState<Page>('home');
   const [weaponAdjustments, setWeaponAdjustments] = useState<Record<string, WeaponAttackAdjustments>>({});
   const [inspired, setInspired] = useState(false);
@@ -3236,31 +3430,7 @@ function CharacterSheet({ character, setSheet, close, edit, advance }: {
   const [expression, setExpression] = useState('');
   const [result, setResult] = useState<DiceRoll>();
   const diceHistory = sheet.diceHistory ?? [];
-  const savedProfile = sheet.skillProfile ?? defaultProfile;
-  const proficiencies = character.characterClass ? initialProficiency(character.characterClass, character.race) : undefined;
-  for (const ability of sheet.lists.abilities ?? []) {
-    const name = powerKey(ability.fields.name);
-    for (const proficiency of ['armaduras pesadas', 'escudos']) {
-      if (name === 'couraceiro' || name === `proficiencia · ${proficiency}`) proficiencies?.add(proficiency);
-    }
-  }
-  const weaponProficiencies = proficiencies ?? new Set<string>();
-  for (const ability of sheet.lists.abilities ?? []) {
-    const proficiency = powerKey(ability.fields.name).match(/^proficiencia · (.+)$/)?.[1];
-    if (proficiency) weaponProficiencies.add(proficiency);
-  }
-  if (character.race === 'Suraggel' && character.raceSelection?.options['Proficiência de Werra'] === 'Armas marciais')
-    weaponProficiencies.add('armas marciais');
-  const conditionEffects = characterConditionEffects(sheet.conditions);
-  const equipmentProfile = sheet.lists.inventory ? {
-    ...savedProfile, ...equipmentSkillPenalties(sheet.lists.inventory, proficiencies, name),
-    equipment: equippedModifiers(sheet.lists.inventory,
-      (character.classLevels ?? [character.characterClass]).some(name => name === 'Clérigo' || name === 'Frade'),
-      proficiencies?.has('armaduras pesadas')),
-  } : savedProfile;
-  const ageComplications = new Set((sheet.lists.abilities ?? []).filter(entry => entry.fields.type === 'Complicação')
-    .map(entry => entry.fields.name));
-  const profile = { ...equipmentProfile, conditionEffects, ageComplications, nimbDevotee: character.deity === 'Nimb' };
+  const { profile, conditionEffects, weaponProficiencies } = sheetProfile(character);
   function combatDefaults(source: Sheet) {
     return characterCombatDefaults(character, source);
   }
@@ -3271,13 +3441,7 @@ function CharacterSheet({ character, setSheet, close, edit, advance }: {
   const speed = speedWithConditions(combat.speed, conditionEffects);
   const fallenDefense = conditionEffects.fallen ?
     `Caído · Defesa ${combatDefense - 5} contra ataques corpo a corpo e ${combatDefense + 5} contra ataques à distância.` : '';
-  const spellAttribute = sheet.spells.attribute ||
-    (defaults.magic ? castingAttributes[defaults.magic] : '');
-  const modifierKey = attributes.find(key => [key, castingAttributes[key]].some(value =>
-    simplify(value) === simplify(spellAttribute.trim())));
-  const spellModifier = sheet.spells.modifier || (modifierKey ? String(effectiveAttribute(profile, modifierKey)) : '');
-  const spellDC = sheet.spells.dc || (spellModifier.trim() && integer(spellModifier) ?
-    String(10 + Math.floor(profile.level / 2) + Number(spellModifier)) : '');
+  const { spellAttribute, spellModifier, spellDC } = spellStats(sheet, profile, defaults);
   const usableAbilities = (sheet.lists.abilities ?? []).map(withAbilityCostRule).filter(hasAbilityResourceCost);
   const selectedAbility = usableAbilities.find(entry => entry.id === selectedAbilityId);
   const selectedCost = selectedAbility ? abilityCost(selectedAbility) : null;
@@ -3544,6 +3708,14 @@ function CharacterSheet({ character, setSheet, close, edit, advance }: {
             <Text style={s.caption}>Deslocamento · {speed}</Text>
           </View>
         </View>
+        {!!houseRules.length && <Chip label={`Regras da casa (${houseRules.length})`} onPress={() => setShowRules(true)} />}
+        {showRules && <Overlay title="Regras da casa" close={() => setShowRules(false)}>
+          {houseRules.map((name, index) => <Text key={index} style={s.label}>{name}</Text>)}
+          {[character.houseOrigin, character.houseDeity].map(rule => rule && <View key={rule.id} style={s.card}>
+            <Text style={s.cardTitle}>{rule.name}</Text>
+            <Text style={s.label}>{ruleSummary(rule)}</Text>
+          </View>)}
+        </Overlay>}
         <View style={s.grid}>{characterHomeActions.map(section => (
           <Pressable key={section.id} accessibilityRole="button" disabled={section.id === 'advance' && profile.level >= 20}
             accessibilityLabel={section.id === 'conditions' && sheet.conditions.length ? 'Condições, ' + sheet.conditions.length + ' em vigor' : section.title}
@@ -3572,6 +3744,7 @@ function CharacterSheet({ character, setSheet, close, edit, advance }: {
           {Object.values(combat.manual ?? {}).some(Boolean) && <Text style={s.caption}>A ficha tem valores de combate ajustados manualmente.</Text>}
           {resourceDefinitions.map(({ id, label, color }) => <View key={id} style={s.inline}>
             <View style={s.grow}><ResourceBar resource={combat[id]} label={label} color={color}
+              minimum={id === 'hp' ? minimumHitPoints(combat.hp.max) : 0}
               change={amount => changeResource(id, amount)} /></View>
             <TemporaryCombatField label={label + ' temporários'} value={combat.temporary?.[id]}
               onChange={value => setTemporaryCombat(id, value)} />
@@ -4058,66 +4231,122 @@ function CharacterSheet({ character, setSheet, close, edit, advance }: {
   </View>;
 }
 
-type JournalKind = 'campaigns' | 'rules';
-type JournalEntry = { id: string; name: string; detail: string; description: string };
+function RuleInput({ field, value, change }: { field: RuleField; value: string; change: (text: string) => void }) {
+  const [expanded, setExpanded] = useState(false);
+  const [query, setQuery] = useState('');
+  const label = field.label + (field.required ? ' *' : '');
+  if (!field.options) return <Field label={label} value={value} multiline={field.multiline} onChange={change} />;
+  if (!field.searchable && field.options.length <= 12) {
+    return <ChoiceChips label={label} choices={field.options} value={value}
+      onChange={option => change(!field.required && option === value ? '' : option)} />;
+  }
+  const filtered = field.options.filter(option => simplify(option).includes(simplify(query.trim())));
+  function choose(option: string) {
+    change(option);
+    setExpanded(false);
+    setQuery('');
+  }
+  return <View style={s.field}>
+    <Text style={s.label}>{label}</Text>
+    <Pressable accessibilityRole="button" accessibilityState={{ expanded }} style={s.row}
+      onPress={() => setExpanded(!expanded)}>
+      <Text style={[s.label, s.grow]}>{value || 'Selecionar'}</Text>
+      <Ionicons name={expanded ? 'chevron-up' : 'chevron-down'} size={20} color={colors.accent} />
+    </Pressable>
+    {expanded && <>
+      <Field label={field.searchable ? 'Buscar ou digitar um nome personalizado' : 'Buscar'} value={query} onChange={setQuery} />
+      <View style={s.wrap}>
+        {field.searchable && !!query.trim() && !filtered.some(option => simplify(option) === simplify(query.trim())) &&
+          <Chip label={`Usar “${query.trim()}”`} onPress={() => choose(query.trim())} />}
+        {filtered.map(option => <Chip key={option} label={option} active={option === value} onPress={() => choose(option)} />)}
+      </View>
+      {!filtered.length && !field.searchable && <Text style={s.caption}>Nenhum resultado.</Text>}
+    </>}
+  </View>;
+}
 
-function Journal({ kind }: { kind: JournalKind }) {
-  const storageKey = `rubi20.${kind}.v1`;
-  const campaign = kind === 'campaigns';
-  const subject = campaign ? 'campanha' : 'regra da casa';
-  const detailLabel = campaign ? 'Mestre' : 'Tipo';
-  const [items, setItems] = useState<JournalEntry[]>();
-  const [draft, setDraft] = useState<JournalEntry>();
+function HouseRules() {
+  const storageKey = houseRulesKey;
+  const [items, setItems] = useState<HouseRule[]>();
+  const [draft, setDraft] = useState<HouseRule>();
   const [query, setQuery] = useState('');
   const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
   useEffect(() => {
     let active = true;
     AsyncStorage.getItem(storageKey).then(raw => {
       if (active) setItems(raw ? JSON.parse(raw) : []);
     }).catch(() => {
-      if (active) setError('Não foi possível carregar os registros.');
+      if (active) setError('Não foi possível carregar as regras da casa.');
     });
     return () => { active = false; };
-  }, [storageKey]);
+  }, []);
 
-  async function save(next: JournalEntry[]) {
+  async function save(next: HouseRule[]) {
+    if (saving) return;
+    setSaving(true);
     try {
       await AsyncStorage.setItem(storageKey, JSON.stringify(next));
       setItems(next);
       setDraft(undefined);
       setError('');
     } catch {
-      setError('Não foi possível salvar os registros.');
+      setError('Não foi possível salvar as regras da casa.');
       Alert.alert('Não foi possível salvar');
-    }
+    } finally { setSaving(false); }
   }
 
-  const filtered = items?.filter(item => simplify(`${item.name} ${item.detail}`).includes(simplify(query.trim())));
+  const term = simplify(query.trim().replace(/^#/, ''));
+  const filtered = items?.filter(item => [item.name, item.detail, item.tag, item.description, ...Object.values(item.values ?? {})]
+    .some(value => value && simplify(value).includes(term)));
+  const visible = draft?.kind ? ruleFields(draft.kind, draft.values?.category ?? '', items ?? []) : [];
+  const entry = draft && prepareRule(draft, visible);
+  const required = visible.filter(field => field.required);
+  const optional = visible.filter(field => !field.required);
+  function renderField(field: RuleField) {
+    return <RuleInput key={field.key} field={field} value={draft?.values?.[field.key] ?? ''}
+      change={value => setDraft(previous => previous && { ...previous, values: { ...previous.values, [field.key]: value } })} />;
+  }
   return <>
-    {error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
+    {!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
     {items && <>
       <Pressable accessibilityRole="button" style={s.primary} onPress={() => setDraft({ id: '', name: '', detail: '', description: '' })}>
-        <Text style={s.primaryText}>Nova {subject}</Text>
+        <Text style={s.primaryText}>Nova regra da casa</Text>
       </Pressable>
-      {items.length > 0 && <Field label={`Buscar por nome ou ${detailLabel.toLowerCase()}`} value={query} onChange={setQuery} />}
+      {items.length > 0 && <Field label="Buscar por nome, tipo ou tag" value={query} onChange={setQuery} />}
       {filtered?.map(item => <Pressable accessibilityRole="button" key={item.id} style={s.row} onPress={() => setDraft(item)}>
-        <View style={s.grow}><Text style={s.cardTitle}>{item.name}</Text>
-          {!!item.detail && <Text style={s.caption}>{detailLabel} · {item.detail}</Text>}
-          {!!item.description && <Text style={s.caption} numberOfLines={2}>{item.description}</Text>}</View>
+        <View style={s.grow}>
+          <Text style={s.cardTitle}>{item.name}</Text>
+          {!!item.detail && <Text style={s.caption}>{[item.detail, item.values?.category, item.values?.class,
+            item.values?.deity, item.values?.race, item.values?.origin, item.values?.distinction].filter(Boolean).join(' · ')}</Text>}
+          {!!item.tag && <Text style={s.gold}>#{item.tag}</Text>}
+          {!!item.description && <Text style={s.caption} numberOfLines={2}>{item.description}</Text>}
+        </View>
         <Ionicons name="chevron-forward-outline" size={20} color={colors.muted} />
       </Pressable>)}
-      {filtered?.length === 0 && <Text style={s.empty}>{query.trim() ? 'Nenhum resultado.' : `Nenhuma ${subject} cadastrada.`}</Text>}
+      {filtered?.length === 0 && <Text style={s.empty}>{query.trim() ? 'Nenhum resultado.' : 'Nenhuma regra da casa cadastrada.'}</Text>}
     </>}
-    {draft && items && <Overlay title={draft.id ? `Editar ${subject}` : `Nova ${subject}`} close={() => setDraft(undefined)}>
-      <Field label="Nome" value={draft.name} onChange={name => setDraft({ ...draft, name })} />
-      <Field label={detailLabel} value={draft.detail} onChange={detail => setDraft({ ...draft, detail })} />
-      <Field label="Descrição" multiline value={draft.description} onChange={description => setDraft({ ...draft, description })} />
-      <Pressable accessibilityRole="button" disabled={!draft.name.trim()} style={[s.primary, !draft.name.trim() && s.disabled]} onPress={() => {
-        const entry = { id: draft.id || Date.now().toString(36) + Math.random().toString(36).slice(2), name: draft.name.trim(),
-          detail: draft.detail.trim(), description: draft.description.trim() };
-        void save(draft.id ? items.map(item => item.id === draft.id ? entry : item) : [...items, entry]);
-      }}><Text style={s.primaryText}>Salvar</Text></Pressable>
-      {!!draft.id && <Chip label="Excluir" onPress={() => Alert.alert(`Excluir ${subject}?`, draft.name, [
+    {draft && items && <Overlay title={draft.id ? 'Editar regra da casa' : 'Nova regra da casa'}
+      close={() => { if (!saving) setDraft(undefined); }} footer={
+        <Pressable accessibilityRole="button" disabled={!entry || saving}
+          style={[s.primary, (!entry || saving) && s.disabled]} onPress={() => {
+            if (!entry) return;
+            void save(entry.id ? items.map(item => item.id === entry.id ? entry : item) : [...items, { ...entry, id: campaignId() }]);
+          }}><Text style={s.primaryText}>{saving ? 'Salvando…' : 'Salvar'}</Text></Pressable>}>
+      <ChoiceChips label="Tipo de regra" choices={ruleKinds} value={draft.kind ?? ''} onChange={value => {
+        const kind = ruleKinds.find(option => option === value);
+        if (kind && kind !== draft.kind) setDraft({ ...draft, kind, values: {} });
+      }} />
+      {(draft.kind || !!draft.id) && <>
+        <Text style={s.caption}>* Campos obrigatórios</Text>
+        {!draft.kind && <Field label="Tipo anterior" value={draft.detail} onChange={detail => setDraft({ ...draft, detail })} />}
+        {required.map(renderField)}
+        <Field label="Nome *" value={draft.name} onChange={name => setDraft({ ...draft, name })} />
+        <Field label="Descrição" multiline value={draft.description} onChange={description => setDraft({ ...draft, description })} />
+        <Field label="Tag" value={draft.tag} onChange={tag => setDraft({ ...draft, tag })} />
+        {optional.map(renderField)}
+      </>}
+      {!!draft.id && <Chip label="Excluir" disabled={saving} onPress={() => Alert.alert('Excluir regra da casa?', draft.name, [
         { text: 'Cancelar', style: 'cancel' }, { text: 'Excluir', style: 'destructive',
           onPress: () => { void save(items.filter(item => item.id !== draft.id)); } },
       ])} />}
@@ -4131,7 +4360,171 @@ const campaignTabs = [
   { id: 'notes', title: 'Anotações', icon: 'create-outline' },
   { id: 'search', title: 'Consulta rápida', icon: 'search-outline' },
 ] as const;
+function sharedSheet(character: Character): SharedSheet {
+  const { sheet, name } = character;
+  const { profile, conditionEffects } = sheetProfile(character);
+  const defaults = characterCombatDefaults(character, sheet);
+  const combat = resolveCombat(sheet.combat, defaults);
+  const rules = usedHouseRules(character);
+  const blocks: Record<string, string> = {
+    ...(rules.length ? { 'Regras da casa': rules.join('\n') } : {}),
+    Personagem: [character.race, classSummary(character.characterClass, character.classLevels),
+      'Nível ' + profile.level, character.origin, character.deity, profile.size].filter(Boolean).join(' · '),
+    Atributos: attributes.map(key => key.toUpperCase() + ' ' + signed(effectiveAttribute(profile, key))).join(' · '),
+    Combate: [
+      ...resourceDefinitions.map(({ id, label }) => label + ' ' + availableResource(combat, id) + '/' + combat[id].max),
+      'Defesa ' + (combat.defense + conditionEffects.defense + (combat.temporary?.defense ?? 0)),
+      speedWithConditions(combat.speed, conditionEffects),
+    ].join(' · '),
+    Condições: sheet.conditions.join(', ') || 'Nenhuma',
+    Perícias: skills.map(key => {
+      const value = sheet.skills[key];
+      const total = skillTotal(key, value, profile).total;
+      return (value?.specialty ? 'Ofício (' + value.specialty + ')' : key) + ' ' + signed(total) +
+        (value?.trained ? ' · Treinada' : '');
+    }).join('\n'),
+  };
+  for (const { id, title } of sections) {
+    if (!isList(id)) continue;
+    const entries = (sheet.lists[id] ?? []).map(entry => {
+      const values = entry.fields;
+      const lines = fields[id].filter(field => field.key !== 'name' && values[field.key])
+        .map(field => field.label + ' · ' + values[field.key]);
+      if (values.equipped === 'true') lines.push('Equipado');
+      if (id === 'allies') lines.push(...[values.category, values.type, values.description].filter(Boolean));
+      return [values.name, ...lines].join('\n');
+    });
+    if (id === 'inventory') entries.unshift(['TC', 'TS', 'TO'].map(k => k + ' ' + (sheet.inventory[k] || '0')).join(' · '));
+    if (id === 'spells') {
+      const { spellAttribute, spellModifier, spellDC } = spellStats(sheet, profile, defaults);
+      entries.unshift([spellAttribute, spellModifier && 'Modificador ' + spellModifier,
+        spellDC && 'CD ' + spellDC].filter(Boolean).join(' · '));
+    }
+    const value = entries.join('\n\n').trim();
+    if (value) blocks[id === 'attacks' ? 'Ataques' : title] = value;
+  }
+  for (const { key, label } of infoFields) {
+    const value = sheet.info[key]?.trim();
+    if (value) blocks[label] = value;
+  }
+  return { name, sections: blocks };
+}
+
+function PlayerSheets({ campaign }: { campaign: Campaign }) {
+  const account = useAccountId();
+  const [username, setUsername] = useState('');
+  const [players, setPlayers] = useState<Player[]>([]);
+  const [selected, select] = useState<Player>();
+  const [busy, setBusy] = useState(true);
+  const [error, setError] = useState('');
+  async function load(invite = false) {
+    setBusy(true);
+    setError('');
+    try {
+      const key = campaign.id;
+      setPlayers(invite ? await party(account, 'invite', { key, name: campaign.name, username: username.trim() })
+        : await party(account, 'roster', { key }));
+      if (invite) setUsername('');
+    } catch (e) { setError((e as Error).message); }
+    finally { setBusy(false); }
+  }
+  useEffect(() => { void load(); }, []);
+  return <>
+    <View style={s.card}>
+      <Text style={s.cardTitle}>Convidar jogador</Text>
+      <Text style={s.caption}>Você é o mestre. Cada jogador escolhe uma ficha para você consultar.</Text>
+      <Text style={s.label}>Nome de usuário</Text>
+      <TextInput style={s.input} accessibilityLabel="Nome de usuário" value={username}
+        autoCapitalize="none" autoCorrect={false} maxLength={150} onChangeText={setUsername} />
+      <Chip label="Enviar convite" disabled={busy || !username.trim()} onPress={() => void load(true)} />
+    </View>
+    <View style={s.inline}>
+      <Text style={[s.cardTitle, s.grow]}>Jogadores</Text>
+      <Action icon="refresh" label="Atualizar fichas" disabled={busy} onPress={() => void load()} />
+    </View>
+    {!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
+    {busy && <Text style={s.caption}>Atualizando…</Text>}
+    {!busy && !error && !players.length && <Text style={s.caption}>Nenhum convite enviado.</Text>}
+    {players.map(item => <Pressable key={item.player} style={s.row} accessibilityRole="button"
+      disabled={!item.sheet} onPress={() => select(item)}>
+      <View style={s.grow}>
+        <Text style={s.cardTitle}>{item.player}</Text>
+        <Text style={s.caption}>{item.sheet?.name ?? 'Convite pendente'}</Text>
+        {!!item.sheet?.sections['Regras da casa'] && <Text style={s.gold}>Usa regras da casa</Text>}
+      </View>
+      {!!item.sheet && <Ionicons name="chevron-forward" size={20} color={colors.accent} />}
+    </Pressable>)}
+    {selected?.sheet && <Overlay title={selected.sheet.name} close={() => select(undefined)}>
+      <Text style={s.gold}>{selected.player} · Somente leitura</Text>
+      {!!selected.sheet.sections['Regras da casa'] && <Text style={s.gold}>Atenção · Este personagem usa regras da casa.</Text>}
+      <Text style={s.caption}>Atualizada em {new Date(selected.updated).toLocaleString('pt-BR')}</Text>
+      {Object.entries(selected.sheet.sections).map(([title, text]) => <View key={title} style={s.card}>
+        <Text style={s.cardTitle}>{title}</Text>
+        <Text selectable style={s.label}>{text}</Text>
+      </View>)}
+    </Overlay>}
+  </>;
+}
+
+function Invitations({ characters }: { characters?: Character[] }) {
+  const owner = useAccountId();
+  const [items, setItems] = useState<Invitation[]>([]);
+  const [selected, select] = useState<Invitation>();
+  const [busy, setBusy] = useState(true);
+  const [error, setError] = useState('');
+  async function refresh(change?: () => Promise<void>) {
+    setBusy(true);
+    setError('');
+    try {
+      if (change) await change();
+      select(undefined);
+      setItems(await party(owner, 'mine', {}));
+    } catch (e) { setError((e as Error).message); }
+    finally { setBusy(false); }
+  }
+  useEffect(() => { void refresh(); }, []);
+  return <>
+    <View style={s.inline}>
+      <Text style={[s.cardTitle, s.grow]}>Convites e participações</Text>
+      <Action icon="refresh" label="Atualizar convites" disabled={busy} onPress={() => void refresh()} />
+    </View>
+    {!selected && !!error && <Text style={s.error}>{error}</Text>}
+    {busy && <Text style={s.caption}>Atualizando…</Text>}
+    {!busy && !error && !items.length && <Text style={s.caption}>Nenhum convite ou participação.</Text>}
+    {items.map(item => <View key={item.id} style={s.card}>
+      <Text style={s.cardTitle}>{item.campaign}</Text>
+      <Text style={s.caption}>Mestre · {item.master}</Text>
+      <Text style={s.label}>{item.name || 'Convite pendente'}</Text>
+      <View style={s.wrap}>
+        <Chip label={item.character ? 'Atualizar ou trocar ficha' : 'Aceitar e escolher ficha'}
+          disabled={busy} onPress={() => select(item)} />
+        <Chip label={item.character ? 'Sair da campanha' : 'Recusar'} disabled={busy}
+          onPress={() => Alert.alert(item.character ? 'Sair da campanha?' : 'Recusar convite?', item.campaign, [
+            { text: 'Cancelar', style: 'cancel' },
+            { text: 'Confirmar', style: 'destructive', onPress: () => void refresh(() => party(owner, 'leave', { id: item.id })) },
+          ])} />
+      </View>
+    </View>)}
+    {selected && <Overlay title={selected.campaign} close={() => { if (!busy) select(undefined); }}>
+      <Text style={s.label}>Escolha a ficha que o mestre {selected.master} poderá consultar.</Text>
+      <Text style={s.caption}>Ao compartilhar, a ficha e suas atualizações, incluindo anotações, serão enviadas ao servidor.
+        A foto e o histórico de rolagens ficam no aparelho. Saia da campanha para encerrar o acesso.</Text>
+      {!!error && <Text style={s.error}>{error}</Text>}
+      {!characters?.length && <Text style={s.label}>Crie uma ficha em Personagens para participar.</Text>}
+      {characters?.map(character => <View style={s.card} key={character.id}>
+        <Text style={s.cardTitle}>{character.name}</Text>
+        <Text style={s.caption}>{classSummary(character.characterClass, character.classLevels)} · Nível {character.sheet.skillProfile?.level ?? 1}</Text>
+        <Chip disabled={busy} label={selected.character === character.id ? 'Atualizar ficha' : 'Compartilhar esta ficha'}
+          onPress={() => void refresh(() => party(owner, 'share', {
+            id: selected.id, character: character.id, sheet: sharedSheet(character),
+          }))} />
+      </View>)}
+    </Overlay>}
+  </>;
+}
+
 const campaignPanels = [
+  { id: 'players', title: 'Fichas dos Jogadores', icon: 'people-circle-outline' },
   { id: 'monsters', title: 'Monstros', icon: 'paw-outline' },
   { id: 'maps', title: 'Mapas', icon: 'map-outline' },
   { id: 'npcs', title: 'NPCs', icon: 'people-outline' },
@@ -4535,9 +4928,9 @@ function CampaignGenerator({ kind, loot, change }: {
       </View>
       {kind === 'rewards' ? <>
         <Field label="Quantidade de criaturas com esse ND" value={quantity} onChange={setQuantity} />
-        <ThreatChoices label="Nível de desafio" choices={rewardLevels} value={nd} onChange={setND} />
+        <ChoiceChips label="Nível de desafio" choices={rewardLevels} value={nd} onChange={setND} />
         {validQuantity && <Text style={s.caption}>Tabela de tesouro · ND {each ? nd : treasureChallenge(nd, Number(quantity)).tableND}</Text>}
-        <ThreatChoices label="Multiplicador" choices={['Padrão', 'Metade', 'Dobro']} value={multiplier} onChange={item => setMultiplier(item as TreasureMultiplier)} />
+        <ChoiceChips label="Multiplicador" choices={['Padrão', 'Metade', 'Dobro']} value={multiplier} onChange={item => setMultiplier(item as TreasureMultiplier)} />
         <View style={s.wrap}>
           <Chip label="Por encontro" active={!each} onPress={() => setEach(false)} />
           <Chip label="Por criatura" active={each} onPress={() => setEach(true)} />
@@ -4553,7 +4946,7 @@ function CampaignGenerator({ kind, loot, change }: {
           <Chip label="Escolher item" active={!randomItem} onPress={() => setRandomItem(false)} />
           <Chip label="Modo aleatório" active={randomItem} onPress={() => setRandomItem(true)} />
         </View>
-        <ThreatChoices label="Tipo do item" choices={['Todos', ...categories]} value={category || 'Todos'}
+        <ChoiceChips label="Tipo do item" choices={['Todos', ...categories]} value={category || 'Todos'}
           onChange={option => { setCategory(option === 'Todos' ? '' : option); setItemId(''); setItemQuery(''); setItemLimit(20); }} />
         {!randomItem && <>
           <Field label="Buscar item específico" value={itemQuery} onChange={text => { setItemQuery(text); setItemLimit(20); }} />
@@ -4564,7 +4957,7 @@ function CampaignGenerator({ kind, loot, change }: {
           {!matching.length && <Text style={s.caption}>Nenhum item encontrado.</Text>}
         </>}
         {!specific && <>{(['Mínimo', 'Máximo'] as const).map((label, index) =>
-          <ThreatChoices key={label} label={`${label} de ${kind === 'magic' ? 'encantos' : 'melhorias'}`}
+          <ChoiceChips key={label} label={`${label} de ${kind === 'magic' ? 'encantos' : 'melhorias'}`}
             choices={bounds} value={index === 0 ? low : high} onChange={value => {
               if (index === 0) { setLow(value); if (Number(value) > Number(high)) setHigh(value); }
               else { setHigh(value); if (Number(value) < Number(low)) setLow(value); }
@@ -4612,6 +5005,7 @@ function CampaignDesk({ campaign, all, bestiaryEntries, change, close, edit }: {
   campaign: Campaign; all: Campaign[]; bestiaryEntries: Creature[];
   change: CampaignChange; close: () => void; edit: () => void;
 }) {
+  const owner = useAccountId();
   const [page, setPage] = useState<CampaignPage>('home');
   const [historyLimit, setHistoryLimit] = useState(0);
   const combatHistory = historyLimit ? campaignCombatHistory(campaign) : [];
@@ -4726,7 +5120,7 @@ function CampaignDesk({ campaign, all, bestiaryEntries, change, close, edit }: {
       }
       const id = campaignId();
       const name = asset.name.replace(/\.pdf$/i, '').trim() || documentLabels[kind];
-      file = new File(Paths.document, `rubi20-mestre-${id}.pdf`);
+      file = new File(Paths.document, `rubi20-${owner}-mestre-${id}.pdf`);
       await new File(asset.uri).copy(file);
       const document = { id, name, file: file.name, kind };
       if (await change(current => ({
@@ -4795,9 +5189,9 @@ function CampaignDesk({ campaign, all, bestiaryEntries, change, close, edit }: {
           {campaign.photo ? <CharacterPortrait key={campaign.photo} uri={portraitUri(campaign.photo)} label="Foto da campanha" /> :
             <Ionicons name="map-outline" size={32} color={colors.accent} />}
           <View style={[s.heroText, s.characterHeroText]}>
-            <Text style={s.kicker}>ÁREA DO MESTRE</Text>
+            <Text style={s.kicker}>VOCÊ É O MESTRE</Text>
             <Text style={s.heroTitle}>{campaign.name}</Text>
-            {!!campaign.detail && <Text style={s.caption}>Mestre · {campaign.detail}</Text>}
+            {!!campaign.detail && <Text style={s.caption}>{campaign.detail}</Text>}
             {!!campaign.description && <Text style={s.caption}>{campaign.description}</Text>}
           </View>
           <View style={s.heroEdit}><Action icon="create-outline" label="Editar campanha" onPress={edit} /></View>
@@ -4806,6 +5200,7 @@ function CampaignDesk({ campaign, all, bestiaryEntries, change, close, edit }: {
           <Ionicons name={panel.icon} size={24} color={colors.accent} /><Text style={s.cardTitle}>{panel.title}</Text>
         </Pressable>)}</View>
       </>}
+      {page === 'players' && <PlayerSheets campaign={campaign} />}
       {page === 'combat' && <CampaignCombat campaign={campaign} change={change} />}
       {page === 'notes' && <CampaignNotes notes={campaign.notes} change={change} />}
       {page === 'adventure' && <>
@@ -5026,6 +5421,7 @@ function CampaignIdentityEditor({ initial, close, save, remove, hidden }: {
   initial: CampaignIdentity; close: () => void; save: (identity: CampaignIdentity) => Promise<boolean>;
   remove?: () => void; hidden?: boolean;
 }) {
+  const owner = useAccountId();
   const [draft, setDraft] = useState(initial);
   const [picked, setPicked] = useState<string>();
   const [working, setWorking] = useState(false);
@@ -5052,7 +5448,8 @@ function CampaignIdentityEditor({ initial, close, save, remove, hidden }: {
       </View>
     </View>
     <Field label="Nome da campanha" value={draft.name} onChange={name => setDraft({ ...draft, name })} />
-    <Field label="Mestre" value={draft.detail} onChange={detail => setDraft({ ...draft, detail })} />
+    <Text style={s.caption}>Você é o mestre desta campanha.</Text>
+    <Field label="Subtítulo" value={draft.detail} onChange={detail => setDraft({ ...draft, detail })} />
     <Field label="Descrição" multiline value={draft.description} onChange={description => setDraft({ ...draft, description })} />
     <Pressable accessibilityRole="button" disabled={working || !draft.name.trim()} style={[s.primary, (working || !draft.name.trim()) && s.disabled]}
       onPress={async () => {
@@ -5063,7 +5460,7 @@ function CampaignIdentityEditor({ initial, close, save, remove, hidden }: {
           if (picked) {
             const source = new File(picked);
             const extension = /^\.[a-z0-9]{1,6}$/i.test(source.extension) ? source.extension : '.jpg';
-            copied = new File(Paths.document, `rubi20-campanha-${campaignId()}${extension}`);
+            copied = new File(Paths.document, `rubi20-${owner}-campanha-${campaignId()}${extension}`);
             await source.copy(copied);
           }
           if (await save({ ...draft, photo: copied?.name ?? draft.photo })) copied = undefined;
@@ -5077,7 +5474,7 @@ function CampaignIdentityEditor({ initial, close, save, remove, hidden }: {
   </Overlay>;
 }
 
-function Campaigns({ activeId, open }: { activeId?: string; open: (id?: string) => void }) {
+function Campaigns({ activeId, open, characters }: { characters?: Character[]; activeId?: string; open: (id?: string) => void }) {
   const [items, setItems] = useState<Campaign[]>();
   const [bestiaryEntries, setBestiaryEntries] = useState(bestiary);
   const [draft, setDraft] = useState<CampaignIdentity>();
@@ -5091,10 +5488,12 @@ function Campaigns({ activeId, open }: { activeId?: string; open: (id?: string) 
   const currentItems = useRef<Campaign[] | undefined>(undefined);
   const [copying, setCopying] = useState(false);
   const busy = useRef(false);
-  const favorites = useFavorites(campaignFavoritesKey);
+  const owner = useAccountId();
+  const key = accountKey(owner, campaignKey);
+  const favorites = useFavorites(accountKey(owner, campaignFavoritesKey));
   useEffect(() => {
     let active = true;
-    void campaignWrite.then(() => AsyncStorage.getItem(campaignKey)).then(raw => {
+    void campaignWrite.then(() => AsyncStorage.getItem(key)).then(raw => {
       if (!active) return;
       const loaded = readCampaigns(raw);
       currentItems.current = loaded;
@@ -5113,7 +5512,7 @@ function Campaigns({ activeId, open }: { activeId?: string; open: (id?: string) 
     const operation = campaignWrite.then(async () => {
       if (!currentItems.current) return false;
       const next = update(currentItems.current);
-      await AsyncStorage.setItem(campaignKey, serializeCampaigns(next));
+      await AsyncStorage.setItem(key, serializeCampaigns(next));
       currentItems.current = next;
       setItems(next);
       return true;
@@ -5131,6 +5530,10 @@ function Campaigns({ activeId, open }: { activeId?: string; open: (id?: string) 
     const identity = { id: draft.id || campaignId(), name: draft.name.trim(), detail: draft.detail.trim(),
       description: draft.description.trim(), photo: draft.photo };
     try {
+      if (draft.id && items?.find(item => item.id === draft.id)?.name !== identity.name) {
+        try { await party(owner, 'rename', { key: draft.id, name: identity.name }); }
+        catch (e) { Alert.alert('Não foi possível renomear a campanha', (e as Error).message); return false; }
+      }
       if (await commit(current => draft.id ? current.map(item => item.id === draft.id ? { ...item, ...identity } : item) :
         [...current, createCampaign(identity)])) {
         setDraft(undefined);
@@ -5166,6 +5569,8 @@ function Campaigns({ activeId, open }: { activeId?: string; open: (id?: string) 
     setDeletingCampaign(true);
     setDeleteError('');
     try {
+      try { await party(owner, 'close', { key: id }); }
+      catch (e) { setDeleteError((e as Error).message); return; }
       if (await commit(current => current.filter(item => item.id !== id), () => setDeleteError('Não foi possível excluir a campanha. Tente novamente.'))) {
         setCampaignToDelete(undefined);
         if (draft?.id === id) setDraft(undefined);
@@ -5191,13 +5596,14 @@ function Campaigns({ activeId, open }: { activeId?: string; open: (id?: string) 
       <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
         {!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
         {favorites.loadFailed && <Text accessibilityRole="alert" style={s.error}>Não foi possível carregar as campanhas favoritas.</Text>}
+        <Invitations characters={characters} />
         {loading && <Text style={s.caption}>Carregando campanhas…</Text>}
         {items && <>
           <View style={s.wrap}>
             <Chip label="Todas" active={!onlyFavorites} onPress={() => setOnlyFavorites(false)} />
             <Chip label="Favoritas" active={onlyFavorites} onPress={() => setOnlyFavorites(true)} />
           </View>
-          <Field label="Buscar por nome ou mestre" value={query} onChange={setQuery} />
+          <Field label="Buscar por nome ou subtítulo" value={query} onChange={setQuery} />
           {!!models.length && <Text style={s.cardTitle}>Modelos de campanha</Text>}
           {models.map(model => <View key={model.id} style={s.card}>
             <View style={s.inline}>
@@ -5213,7 +5619,7 @@ function Campaigns({ activeId, open }: { activeId?: string; open: (id?: string) 
             <View style={s.inline}>
               <Pressable accessibilityRole="button" accessibilityLabel={`Abrir campanha ${item.name}`} style={s.grow} onPress={() => open(item.id)}>
                 <Text style={s.cardTitle}>{item.name}</Text>
-                {!!item.detail && <Text style={s.caption}>Mestre · {item.detail}</Text>}
+                {!!item.detail && <Text style={s.caption}>{item.detail}</Text>}
                 {!!item.description && <Text style={s.caption} numberOfLines={2}>{item.description}</Text>}
               </Pressable>
               <FavoriteStar name={item.name} active={favorites.favorites?.includes(item.id) ?? false}
@@ -5230,7 +5636,7 @@ function Campaigns({ activeId, open }: { activeId?: string; open: (id?: string) 
     {draft && <CampaignIdentityEditor initial={draft} save={saveIdentity} close={() => setDraft(undefined)}
       hidden={!!campaignToDelete} remove={draft.id ? () => setCampaignToDelete(draft) : undefined} />}
     {campaignToDelete && <RubiDialog title="Excluir campanha?"
-      summary={`A campanha ${campaignToDelete.name}, suas anotações e seu progresso serão apagados deste aparelho.`}
+      summary={`A campanha ${campaignToDelete.name}, suas anotações e seu progresso serão apagados. Os convites e compartilhamentos serão encerrados.`}
       error={deleteError} pending={deletingCampaign}
       close={() => { if (!busy.current) { setDeleteError(''); setCampaignToDelete(undefined); } }} confirm={() => void deleteCampaign()} />}
   </>;
@@ -5273,21 +5679,295 @@ function OpeningScreen() {
   </SafeAreaView>;
 }
 
+type FeedbackItem = {
+  id: number; author: string; message: string; created: string; reply: string; repliedAt: string | null;
+};
+type FeedbackPage = { items: FeedbackItem[]; admin: boolean; more: boolean };
+type FeedbackTab = 'mine' | 'pending' | 'all';
+
+function FeedbackScreen() {
+  const owner = useAccountId();
+  const [tab, setTab] = useState<FeedbackTab>('mine');
+  const [page, setPage] = useState<FeedbackPage>();
+  const [message, setMessage] = useState('');
+  const [target, setTarget] = useState<FeedbackItem>();
+  const [reply, setReply] = useState('');
+  const [busy, setBusy] = useState(true);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+
+  async function load(next: FeedbackTab, before?: number) {
+    setBusy(true);
+    setError('');
+    setTab(next);
+    if (!before) setPage(previous => previous && { ...previous, items: [], more: false });
+    try {
+      const result = await accountPost<FeedbackPage>(owner, next === 'mine' ? 'feedback/mine' : 'feedback/inbox',
+        { pending: next === 'pending', before });
+      setPage(previous => before && previous ? { ...result, items: [...previous.items, ...result.items] } : result);
+    } catch (e) { setError((e as Error).message); }
+    finally { setBusy(false); }
+  }
+  useEffect(() => { void load('mine'); }, []);
+
+  async function send() {
+    const text = (target ? reply : message).trim();
+    if (busy || !text) return;
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      await accountPost(owner, target ? 'feedback/reply' : 'feedback/send', { id: target?.id, message: text });
+      if (target) {
+        setTarget(undefined);
+        setReply('');
+        setNotice('Resposta enviada ao autor.');
+      } else {
+        setMessage('');
+        setNotice('Feedback enviado. A resposta aparecerá em Meus feedbacks.');
+      }
+      await load(tab);
+    } catch (e) {
+      setError((e as Error).message);
+      setBusy(false);
+    }
+  }
+
+  function composer(value: string, change: (value: string) => void, label: string, button: string) {
+    return <>
+      <Text style={s.label}>{label}</Text>
+      <TextInput style={[s.input, s.multiline]} accessibilityLabel={label} multiline maxLength={3000}
+        value={value} onChangeText={change} editable={!busy} textAlignVertical="top" />
+      <View style={s.inline}>
+        <Text style={[s.caption, s.grow]}>{value.length}/3000</Text>
+        <Chip label={button} disabled={busy || !value.trim()} onPress={() => void send()} />
+      </View>
+    </>;
+  }
+
+  return <>
+    {page?.admin && <View style={s.wrap}>
+      {(['mine', 'pending', 'all'] as const).map(key => <Chip key={key} active={tab === key} disabled={busy}
+        label={{ mine: 'Meus feedbacks', pending: 'Pendentes', all: 'Todos' }[key]}
+        onPress={() => { setNotice(''); void load(key); }} />)}
+    </View>}
+    {tab === 'mine' && <View style={s.card}>
+      <Text style={s.cardTitle}>Como podemos melhorar o Rubi20?</Text>
+      <Text style={s.caption}>Envie uma sugestão ou relate um problema. A administração verá seu nome de usuário.</Text>
+      {composer(message, setMessage, 'Sua mensagem', 'Enviar feedback')}
+    </View>}
+    {!!notice && <Text accessibilityLiveRegion="polite" style={s.gold}>{notice}</Text>}
+    <View style={s.inline}>
+      <Text style={[s.cardTitle, s.grow]}>{tab === 'mine' ? 'Meus feedbacks' : 'Feedbacks recebidos'}</Text>
+      <Action icon="refresh" label="Atualizar feedbacks" disabled={busy} onPress={() => void load(tab)} />
+    </View>
+    {!!error && !target && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
+    {busy && <Text style={s.caption}>Aguarde…</Text>}
+    {!busy && !error && !page?.items.length && <Text style={s.caption}>
+      {tab === 'mine' ? 'Você ainda não enviou feedback.' : tab === 'pending' ? 'Nenhuma mensagem pendente.' : 'Nenhum feedback recebido.'}
+    </Text>}
+    {page?.items.map(item => <View key={item.id} style={s.card}>
+      <Text style={s.caption}>{item.author} · {new Date(item.created).toLocaleString('pt-BR')}</Text>
+      <Text selectable style={s.label}>{item.message}</Text>
+      {item.repliedAt ? <>
+        <Text style={s.gold}>Resposta da administração · {new Date(item.repliedAt).toLocaleString('pt-BR')}</Text>
+        <Text selectable style={s.label}>{item.reply}</Text>
+      </> : tab === 'mine' ? <Text style={s.caption}>Aguardando resposta</Text> :
+        <Chip label="Responder" disabled={busy} onPress={() => { setError(''); setReply(''); setTarget(item); }} />}
+    </View>)}
+    {page?.more && <Chip label="Carregar mais" disabled={busy}
+      onPress={() => void load(tab, page.items[page.items.length - 1].id)} />}
+    {target && <Overlay title="Responder feedback" close={() => { if (!busy) { setTarget(undefined); setError(''); } }}>
+      <Text style={s.cardTitle}>{target.author}</Text>
+      <Text selectable style={s.label}>{target.message}</Text>
+      {composer(reply, setReply, 'Resposta da administração', 'Enviar resposta')}
+      {!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
+    </Overlay>}
+  </>;
+}
+
+type AccountSession = {
+  csrf: string;
+  account: { id: number; username: string; role: 'user' | 'admin' } | null;
+};
+
+function PasswordField({ label, value, onChange, busy, creating }: {
+  label: string; value: string; onChange: (value: string) => void; busy: boolean; creating: boolean;
+}) {
+  const [visible, setVisible] = useState(false);
+  return <View style={s.field}>
+    <Text style={s.label}>{label}</Text>
+    <View style={s.inline}>
+      <TextInput style={[s.input, s.grow]} accessibilityLabel={label} secureTextEntry={!visible}
+        autoCorrect={false} autoCapitalize="none" editable={!busy} value={value} onChangeText={onChange}
+        autoComplete={creating ? 'new-password' : 'current-password'} />
+      <Action icon={visible ? 'eye-off-outline' : 'eye-outline'} onPress={() => setVisible(current => !current)}
+        label={(visible ? 'Ocultar ' : 'Mostrar ') + (label === 'Senha' ? 'senha' : 'confirmação da senha')} />
+    </View>
+  </View>;
+}
+
+function Account({ restrictedTitle, onAuthenticated }: {
+  restrictedTitle?: string;
+  onAuthenticated?: (id: number) => void;
+}) {
+  const [session, setSession] = useState<AccountSession>();
+  const [register, setRegister] = useState(false);
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirmation, setConfirmation] = useState('');
+  const [busy, setBusy] = useState(true);
+  const [error, setError] = useState('');
+
+  async function request(action: 'session' | 'login' | 'register' | 'logout') {
+    if (action === 'register' && password !== confirmation) {
+      setError('As senhas não coincidem.');
+      return;
+    }
+    setBusy(true);
+    setError('');
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 10000);
+    try {
+      const response = await fetch(`${process.env.EXPO_PUBLIC_API_URL}/api/${action}/`, {
+        method: action === 'session' ? 'GET' : 'POST',
+        credentials: 'include',
+        signal: controller.signal,
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': session?.csrf ?? '' },
+        body: action === 'register' || action === 'login' ? JSON.stringify({ username, password }) : undefined,
+      });
+      if (response.status === 403) {
+        setSession(undefined);
+        setError('Sessão expirada. Reconecte para continuar.');
+        return;
+      }
+      const data = await response.json();
+      if (!response.ok) {
+        setError(data.error || 'Não foi possível concluir a solicitação.');
+        return;
+      }
+      if (data.account && (!Number.isSafeInteger(data.account.id) || data.account.id <= 0)) {
+        throw new Error('Identificador de conta inválido');
+      }
+      setSession(data);
+      setPassword('');
+      setConfirmation('');
+      setUsername('');
+      setRegister(false);
+    } catch {
+      setError('Não foi possível acessar o servidor. Verifique a conexão e tente novamente.');
+    } finally {
+      clearTimeout(timer);
+      setBusy(false);
+    }
+  }
+
+  useEffect(() => { void request('session'); }, []);
+  useEffect(() => {
+    if (session?.account) onAuthenticated?.(session.account.id);
+  }, [session, onAuthenticated]);
+
+  return <View style={s.card}>
+    {restrictedTitle && session && !session.account &&
+      <Text style={s.label}>Entre ou crie uma conta para acessar {restrictedTitle}.</Text>}
+    {!session ? busy ? <Text style={s.label}>Conectando…</Text> :
+      <Action icon="refresh" label="Reconectar" onPress={() => request('session')} />
+    : session.account ? <>
+      <Text style={s.cardTitle}>{session.account.username}</Text>
+      <Text style={s.label}>Perfil de {session.account.role === 'admin' ? 'administrador' : 'usuário'}</Text>
+      <Action icon="log-out-outline" label={busy ? 'Saindo…' : 'Sair'} disabled={busy} onPress={() => request('logout')} />
+    </> : <>
+      <Text style={s.cardTitle}>{register ? 'Criar conta' : 'Entrar no Rubi20'}</Text>
+      <Text style={s.label}>Nome de usuário</Text>
+      <TextInput style={s.input} accessibilityLabel="Nome de usuário" autoCapitalize="none" autoCorrect={false}
+        autoComplete="username" editable={!busy} value={username} onChangeText={setUsername} maxLength={150} />
+      <PasswordField key={register ? 'register' : 'login'} label="Senha" value={password}
+        onChange={setPassword} busy={busy} creating={register} />
+      {register && <>
+        <Text style={s.caption}>Use pelo menos 8 caracteres. Evite senhas comuns, compostas só por números ou muito parecidas com seu nome de usuário.</Text>
+        <PasswordField label="Confirme a senha" value={confirmation} onChange={setConfirmation} busy={busy} creating />
+      </>}
+      <Action icon={register ? 'person-add-outline' : 'log-in-outline'}
+        label={busy ? 'Aguarde…' : register ? 'Cadastrar' : 'Entrar'}
+        disabled={busy || !username.trim() || !password || (register && !confirmation)}
+        onPress={() => request(register ? 'register' : 'login')} />
+      <Chip label={register ? 'Já tenho conta' : 'Criar conta'} disabled={busy} onPress={() => {
+        setRegister(!register);
+        setPassword('');
+        setConfirmation('');
+        setError('');
+      }} />
+    </>}
+    {!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
+    <Text style={s.caption}>Os dados locais são separados por conta. Convites e fichas compartilhadas também ficam no servidor.</Text>
+  </View>;
+}
+
+// Batch rapid edits per account, retaining the latest version of each changed sheet.
+const updates = new Map<number, Map<string, Character>>();
+let pendingSync = Promise.resolve();
+function syncCharacters(owner: number, characters: Character[]) {
+  const queued = updates.get(owner);
+  const batch = queued ?? new Map<string, Character>();
+  for (const character of characters) batch.set(character.id, character);
+  if (queued) return;
+  updates.set(owner, batch);
+  setTimeout(() => {
+    pendingSync = pendingSync.then(async () => {
+      updates.delete(owner);
+      const memberships = await party(owner, 'mine', {});
+      await Promise.all(memberships.map(async member => {
+        const character = batch.get(member.character);
+        if (character) await party(owner, 'sync', {
+          id: member.id, character: character.id, sheet: sharedSheet(character),
+        });
+      }));
+    }).catch(() => Alert.alert('Sincronização indisponível',
+      'Para reenviar uma ficha compartilhada, abra Campanhas e toque em Atualizar ou trocar ficha.'));
+  }, 1000);
+}
+
 function Rubi20() {
-  const [destination, setDestination] = useState<Destination>('home');
+  const [requested, setDestination] = useState<Destination>('home');
+  const [owner, setOwner] = useState<number>();
+  return <AccountId.Provider value={owner}>
+    <AppScreens key={owner ?? 'guest'} requested={requested} owner={owner}
+      setOwner={setOwner} setDestination={setDestination} />
+  </AccountId.Provider>;
+}
+
+function AppScreens({ requested, owner, setOwner, setDestination }: {
+  requested: Destination;
+  owner?: number;
+  setOwner: (id?: number) => void;
+  setDestination: (next: Destination) => void;
+}) {
+  const needsCharacters = requested === 'characters' || requested === 'campaigns' || requested === 'builds';
+  const locked = (needsCharacters || requested === 'feedback') && !owner;
+  const destination = locked ? 'account' : requested;
+  const charactersKey = owner && needsCharacters
+    ? accountKey(owner, 'rubi20.characters.v1') : undefined;
   const [activeCampaign, setActiveCampaign] = useState<string>();
   const [characters, setCharacters] = useState<Character[]>();
   const [characterId, setCharacterId] = useState<string>();
   const [characterEditor, setCharacterEditor] = useState<'new' | 'edit' | 'advance'>();
   const [preset, setPreset] = useState<{ build: Build; level: number }>();
   const [characterToDelete, setCharacterToDelete] = useState<Character>();
+  const [deletingCharacter, setDeletingCharacter] = useState(false);
   const [storageError, setStorageError] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
 
   useEffect(() => {
-    async function loadCharacters() {
+    if (!charactersKey) {
+      setCharacters(undefined);
+      setStorageError(false);
+      return;
+    }
+    let cancelled = false;
+    async function loadCharacters(key: string) {
       try {
-        const saved = await AsyncStorage.getItem(charactersKey);
+        const saved = await AsyncStorage.getItem(key);
+        if (cancelled) return;
         if (saved !== null) {
           const stored = JSON.parse(saved);
           if (!Array.isArray(stored)) throw new Error('Formato de personagens inválido');
@@ -5295,22 +5975,29 @@ function Rubi20() {
             build && !character.buildGuide ? { ...character, buildGuide: buildGuide(build) } : character));
           return;
         }
-        const previous = await AsyncStorage.getItem(legacySheetKey);
-        const sheet: Sheet = { ...initial, ...(previous ? JSON.parse(previous) : {}) };
-        const hasData = Object.values(sheet).some(value => Object.keys(value).length > 0);
-        setCharacters(hasData ? [{ id: 'legacy-sheet', name: 'Ficha de Arton', sheet }] : []);
+        setCharacters([]);
       } catch {
-        setStorageError(true);
+        if (!cancelled) setStorageError(true);
       }
     }
-    void loadCharacters();
-  }, [loadAttempt]);
+    void loadCharacters(charactersKey);
+    return () => { cancelled = true; };
+  }, [loadAttempt, charactersKey]);
 
   useEffect(() => {
-    if (!characters) return;
+    if (!charactersKey || !characters) return;
     AsyncStorage.setItem(charactersKey, JSON.stringify(characters))
       .then(() => setStorageError(false)).catch(() => setStorageError(true));
-  }, [characters]);
+  }, [characters, charactersKey]);
+
+  const previousCharacters = useRef<Character[]>(undefined);
+  useEffect(() => {
+    const previous = previousCharacters.current;
+    previousCharacters.current = characters;
+    if (!previous || !characters || !owner) return;
+    const changed = characters.filter(item => !previous.includes(item));
+    if (changed.length) syncCharacters(owner, changed);
+  }, [owner, characters]);
 
   const character = characters?.find(item => item.id === characterId);
   const active = destinations.find(item => item.id === destination);
@@ -5318,13 +6005,17 @@ function Rubi20() {
   useEffect(() => {
     if (characterId || activeCampaign || destination === 'home') return;
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-      setDestination('home');
+      openDestination('home');
       return true;
     });
     return () => subscription.remove();
   }, [activeCampaign, characterId, destination]);
 
   function openDestination(next: Destination) {
+    setOwner(undefined);
+    setCharacterEditor(undefined);
+    setCharacterToDelete(undefined);
+    setPreset(undefined);
     setCharacterId(undefined);
     setActiveCampaign(undefined);
     setDestination(next);
@@ -5387,13 +6078,21 @@ function Rubi20() {
     setCharacterEditor('new');
   }
 
-  function deleteCharacter() {
-    if (!characterToDelete) return;
+  async function deleteCharacter() {
+    if (!characterToDelete || !owner || deletingCharacter) return;
+    setDeletingCharacter(true);
+    try {
+      const memberships = await party(owner, 'mine', {});
+      for (const item of memberships) {
+        if (item.character === characterToDelete.id) await party(owner, 'leave', { id: item.id });
+      }
+    } catch (e) { Alert.alert('Não foi possível excluir o personagem', (e as Error).message); return; }
+    finally { setDeletingCharacter(false); }
     setCharacters(previous => previous?.filter(character => character.id !== characterToDelete.id));
     setCharacterToDelete(undefined);
   }
 
-  if (!characters && !storageError) return <OpeningScreen />;
+  if (charactersKey && !characters && !storageError) return <OpeningScreen />;
 
   return <SafeAreaView style={s.screen}>
     {storageError && <Text accessibilityRole="alert" style={s.error}>
@@ -5405,14 +6104,14 @@ function Rubi20() {
         { ...item, sheet: update(item.sheet) } : item))} /> :
       destination === 'bestiary' ? <Bestiary close={() => openDestination('home')} /> :
       destination === 'builds' ? <Builds close={() => openDestination('home')} useBuild={createFromBuild} ready={!!characters} /> :
-      destination === 'campaigns' ? <Campaigns activeId={activeCampaign} open={setActiveCampaign} /> : <View style={s.fill}>
+      destination === 'campaigns' ? <Campaigns characters={characters} activeId={activeCampaign} open={setActiveCampaign} /> : <View style={s.fill}>
       <View style={s.bar}>
-        {destination === 'distinctions' && <Action icon="arrow-back" label="Voltar à Home" onPress={() => openDestination('home')} />}
+        {(destination === 'distinctions' || destination === 'feedback') && <Action icon="arrow-back" label="Voltar à Home" onPress={() => openDestination('home')} />}
         <Text accessibilityRole="header" style={s.title}>{destination === 'home' ? 'Rubi20' : active?.title}</Text>
         {destination === 'characters' && !!characters?.length &&
           <Action icon="add" label="Criar personagem" onPress={() => setCharacterEditor('new')} />}
       </View>
-      <ScrollView key={destination} contentContainerStyle={s.content}>
+      <ScrollView keyboardShouldPersistTaps="handled" key={destination} contentContainerStyle={[s.content, destination === 'home' && s.homeContent]}>
         {destination === 'home' && <>
           <View style={s.hero}>
             <Image source={ruby} style={s.ruby} />
@@ -5423,6 +6122,10 @@ function Rubi20() {
               <Ionicons name={item.icon} size={24} color={colors.accent} /><Text style={s.cardTitle}>{item.title}</Text>
             </Pressable>)}
           </View>
+          <Text style={[s.caption, s.homeNotice]}>
+            O Rubi20 é um app não oficial e sem fins lucrativos, feito pela comunidade para a comunidade.{'\n'}
+            Os direitos sobre Tormenta20 e os nomes de seu universo pertencem à Jambô Editora.
+          </Text>
         </>}
         {destination === 'characters' && <>
           {!characters && (storageError ? <Chip label="Tentar novamente" onPress={() => {
@@ -5448,18 +6151,19 @@ function Rubi20() {
             </Pressable>
           </>}
         </>}
-        {destination === 'rules' && <Journal kind="rules" />}
+        {destination === 'feedback' && <FeedbackScreen />}
+        {destination === 'rules' && <HouseRules />}
         {destination === 'distinctions' && <DistinctionList />}
-        {destination === 'account' && <View style={s.card}>
-          <Text style={s.label}>As fichas estão salvas neste aparelho. O acesso à conta será disponibilizado em uma próxima etapa.</Text>
-        </View>}
+        {destination === 'account' && <Account key={requested}
+          restrictedTitle={locked ? destinations.find(item => item.id === requested)?.title : undefined}
+          onAuthenticated={locked ? setOwner : undefined} />}
       </ScrollView>
     </View>}
     {!character && !activeCampaign && <BottomMenu items={destinations.filter(item => !homeOnlyDestinations.includes(item.id))}
       selected={homeOnlyDestinations.includes(destination) ? 'home' : destination} navigate={openDestination} />}
     {characterToDelete && <RubiDialog title="Excluir personagem?"
-      summary={`A ficha de ${characterToDelete.name} será apagada deste aparelho.`}
-      close={() => setCharacterToDelete(undefined)} confirm={deleteCharacter} />}
+      summary={`A ficha de ${characterToDelete.name} será apagada deste aparelho e você sairá das campanhas que usam essa ficha.`}
+      pending={deletingCharacter} close={() => { if (!deletingCharacter) setCharacterToDelete(undefined); }} confirm={deleteCharacter} />}
     {characterEditor && <CharacterEditor key={characterEditor} character={characterEditor === 'new' ? undefined : character} advance={characterEditor === 'advance'}
       startAdvance={characterEditor === 'edit' ? () => setCharacterEditor('advance') : undefined}
       preset={preset} save={saveCharacter} close={() => { setPreset(undefined); setCharacterEditor(undefined); }} />}
@@ -5484,6 +6188,8 @@ const s = StyleSheet.create({
   title: { color: colors.ink, fontFamily: serif, fontWeight: '700', fontSize: 26, flex: 1 },
   overlayTitle: { color: colors.ink, fontFamily: serif, fontSize: 23, flex: 1 },
   content: { width: '100%', maxWidth: 660, alignSelf: 'center', padding: 18, gap: 12 },
+  homeContent: { flexGrow: 1 },
+  homeNotice: { marginTop: 'auto', paddingTop: 8, textAlign: 'center', lineHeight: 19 },
   footer: { borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.bg },
   footerContent: { width: '100%', maxWidth: 660, alignSelf: 'center', paddingHorizontal: 18, paddingVertical: 12 },
   hero: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: colors.card, borderRadius: 20, borderWidth: 1, borderColor: colors.border, overflow: 'hidden' },

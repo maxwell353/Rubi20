@@ -17,6 +17,7 @@ export type PowerContext = {
   circlesByType?: Partial<Record<'Arcana' | 'Divina', number>>;
   tormenta: number;
   deity?: string;
+  customDeity?: boolean;
   race?: string;
   duyshidakk?: boolean;
 };
